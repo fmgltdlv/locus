@@ -1,0 +1,69 @@
+# Committed Core deploy config for Workers Builds.
+# Real `wrangler.toml` stays gitignored (secrets). This file has bindings + public vars only;
+# JWT / nGen keys stay as Wrangler secrets on the Worker.
+account_id = "74363523cef9e192de6d06b5fbf0a1a0"
+name = "ayobe"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[env.core]
+name = "corebe"
+
+[[env.core.d1_databases]]
+binding = "DB"
+database_name = "ayodb-core"
+database_id = "03915865-76e7-42ca-8729-30663eaafbca"
+
+[[env.core.r2_buckets]]
+binding = "R2"
+bucket_name = "ayophotos-core"
+
+[[env.core.kv_namespaces]]
+binding = "APP_KV"
+id = "d52b84d618ee4f2f96e2db87c1f90130"
+
+[[env.core.send_email]]
+name = "SEND_EMAIL"
+allowed_sender_addresses = ["noreply@tix.ayowerks.com"]
+
+[[env.core.routes]]
+pattern = "corebe.ayowerks.com"
+custom_domain = true
+
+[[env.core.routes]]
+pattern = "core.ayowerks.com"
+custom_domain = true
+
+[env.core.assets]
+directory = "../../frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[env.core.vars]
+APP_ENV = "core"
+JWT_EXPIRY = "7d"
+PASSWORD_RESET_ORIGIN = "https://core.ayowerks.com"
+CORS_ORIGINS = "https://core.ayowerks.com,https://corebe.ayowerks.com"
+USAN_POLL_CREDENTIALS_MODE = "per_organization"
+USAN_POLL_NGEN_THROTTLE_MS = "10"
+NGEN_USAN_LIST_FP_CACHE = "1"
+USAN_LIST_INCREMENTAL_DAYS_BACK = "7"
+NGEN_SEARCH_PAGE_LENGTH = "100"
+ENABLE_POSR_STACK = "0"
+COOPERATIVE_LOCK_MS = "900000"
+TICKET_DETAIL_COOP_LOCK_MS = "120000"
+ENABLE_TICKET_RENEWAL = "1"
+GEOCODING_BIAS_BBOX = "-120.006,35.002,-114.04,42.002"
+WORKER_ORIGIN = "https://core.ayowerks.com"
+CREDENTIAL_REPACK_ORIGIN = "https://corebe.thefieldmappinggroup.workers.dev"
+
+[[env.core.workflows]]
+name = "submit-job-core"
+binding = "SUBMIT_JOB_WORKFLOW"
+class_name = "SubmitJobWorkflow"
