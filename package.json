@@ -2,6 +2,7 @@
   "name": "locus",
   "private": true,
   "description": "Convenience scripts for the Worker API and static frontend (see docs/SETUP.md).",
+  "packageManager": "npm@11.6.2",
   "scripts": {
     "dev:api": "npm run dev --prefix cloudflare/deploy",
     "dev:ui": "npx --yes serve frontend -p 3000",
