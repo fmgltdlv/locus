@@ -4,16 +4,16 @@
   "type": "module",
   "scripts": {
     "postinstall": "patch-package",
-    "dev": "wrangler d1 migrations apply locus-db --local && wrangler dev",
-    "deploy": "wrangler d1 migrations apply locus-db --remote && wrangler deploy && node scripts/post-deploy-credential-repack.mjs",
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy && node scripts/post-deploy-credential-repack.mjs",
     "d1:migrate:local": "wrangler d1 migrations apply DB --local",
     "d1:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "d1:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
     "d1:migrate:core": "wrangler d1 migrations apply DB --remote --env core",
     "deploy:staging": "node scripts/deploy-staging.mjs",
     "deploy:core": "node scripts/deploy-core.mjs",
-    "d1:seed:dev": "wrangler d1 execute locus-db --local --file=./seeds/dev_user.sql",
-    "d1:seed:renewal-mocks": "wrangler d1 execute locus-db --local --file=./seeds/dev_renewal_mock_tickets.sql",
+    "d1:seed:dev": "wrangler d1 execute DB --local --file=./seeds/dev_user.sql",
+    "d1:seed:renewal-mocks": "wrangler d1 execute DB --local --file=./seeds/dev_renewal_mock_tickets.sql",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -26,11 +26,11 @@
     "set-cookie-parser": "^3.1.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250129.0",
+    "@cloudflare/workers-types": "^5.20261123.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^25.6.0",
     "patch-package": "^8.0.1",
     "typescript": "^5.7.2",
-    "wrangler": "^3.99.0"
+    "wrangler": "^4.168.0"
   }
 }
