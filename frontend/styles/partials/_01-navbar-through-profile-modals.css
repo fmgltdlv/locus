@@ -1157,8 +1157,12 @@
     gap: 1rem;
 }
 
-/* User Settings modal — Locus navy/teal (gold/ink when CORE_PRODUCT) */
+/* User Settings modal — Locus navy/teal (gold/ink when CORE_PRODUCT).
+   Desktop Ticket Hub is a persistent left sidebar at 60001; account circle
+   menus sit at 61000+. Settings must stack above both or the gear click
+   opens a dialog the user cannot see. */
 #settingsModal.modal-overlay {
+    z-index: 64000;
     --settings-ink: #041018;
     --settings-navy: #073047;
     --settings-navy-mid: #0c4a6e;

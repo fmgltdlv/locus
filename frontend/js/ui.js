@@ -552,6 +552,9 @@ function openSettings(tab) {
 
     const settingsModal = document.getElementById('settingsModal');
     if (settingsModal) {
+        if (document.body) {
+            document.body.appendChild(settingsModal);
+        }
         settingsModal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
     }
