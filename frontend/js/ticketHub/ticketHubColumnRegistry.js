@@ -557,6 +557,37 @@
         if (btn) btn.setAttribute('aria-expanded', 'false');
     }
 
+    function positionColumnPicker() {
+        const pop = document.getElementById('ticketHubColumnsPopover');
+        const btn = document.getElementById('ticketHubColumnsBtn');
+        if (!pop || pop.hidden || !btn) return;
+        const rect = btn.getBoundingClientRect();
+        const hub = document.getElementById('ticketHubWindow');
+        const hubRect = hub && hub.getBoundingClientRect ? hub.getBoundingClientRect() : null;
+        const gap = 8;
+        const margin = 8;
+        const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        const maxRight = hubRect ? Math.min(vw - margin, hubRect.right - margin) : vw - margin;
+        const minLeft = hubRect ? Math.max(margin, hubRect.left + margin) : margin;
+        const width = Math.min(pop.offsetWidth || 320, Math.max(160, maxRight - minLeft));
+        pop.style.width = width + 'px';
+        let left = rect.left;
+        if (left + width > maxRight) left = maxRight - width;
+        if (left < minLeft) left = minLeft;
+        const maxH = Math.min(28 * 16, vh - margin * 2);
+        pop.style.maxHeight = maxH + 'px';
+        const height = Math.min(pop.offsetHeight || 320, maxH);
+        let top = rect.bottom + gap;
+        if (top + height > vh - margin) {
+            const above = rect.top - gap - height;
+            top = above >= margin ? above : Math.max(margin, vh - margin - height);
+        }
+        pop.style.top = Math.round(top) + 'px';
+        pop.style.left = Math.round(left) + 'px';
+        pop.style.right = 'auto';
+    }
+
     function renderColumnPickerBody(pop) {
         if (!pop) return;
         const prevBody = pop.querySelector('.ticket-hub-columns-popover-body');
@@ -623,22 +654,23 @@
             const nextBody = pop.querySelector('.ticket-hub-columns-popover-body');
             if (nextBody) nextBody.scrollTop = scrollTop;
         }
+        if (!pop.hidden) positionColumnPicker();
     }
 
     function ensureColumnPicker() {
         let pop = document.getElementById('ticketHubColumnsPopover');
-        if (pop) return pop;
-        const anchor =
-            document.querySelector('#ticketHubWindow .ticket-hub-columns-anchor') ||
-            document.querySelector('#ticketHubWindow .ticket-hub-toolbar');
-        if (!anchor) return null;
+        if (pop) {
+            if (pop.parentElement !== document.body) document.body.appendChild(pop);
+            return pop;
+        }
+        if (!document.getElementById('ticketHubColumnsBtn')) return null;
         pop = document.createElement('div');
         pop.id = 'ticketHubColumnsPopover';
         pop.className = 'ticket-hub-columns-popover';
         pop.hidden = true;
         pop.setAttribute('role', 'dialog');
         pop.setAttribute('aria-label', 'Table columns');
-        anchor.appendChild(pop);
+        document.body.appendChild(pop);
         pop.addEventListener('click', function (e) {
             e.stopPropagation();
             if (e.target.closest && e.target.closest('[data-hub-col-close]')) {
@@ -677,6 +709,8 @@
             renderColumnPickerBody(pop);
             pop.hidden = false;
             btn.setAttribute('aria-expanded', 'true');
+            positionColumnPicker();
+            requestAnimationFrame(positionColumnPicker);
         } else {
             closeColumnPicker();
         }
@@ -701,6 +735,10 @@
         });
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeColumnPicker();
+        });
+        window.addEventListener('resize', function () {
+            const pop = document.getElementById('ticketHubColumnsPopover');
+            if (pop && !pop.hidden) positionColumnPicker();
         });
         scheduleExpiresInMidnightRefresh();
     }

@@ -2708,12 +2708,15 @@
 }
 
 .ticket-hub-columns-popover {
-    position: absolute;
-    z-index: 30;
-    top: calc(100% + 0.45rem);
-    right: 0;
-    width: min(20rem, calc(100vw - 2rem));
-    max-height: min(24rem, calc(100vh - 12rem));
+    /* Fixed to the viewport: the gear sits on the left of a overflow:hidden hub,
+       so an absolutely positioned right-aligned panel was clipped off-screen. */
+    position: fixed;
+    z-index: 60040;
+    top: 3.25rem;
+    left: 0.75rem;
+    right: auto;
+    width: min(20rem, calc(100vw - 1.5rem));
+    max-height: min(28rem, calc(100vh - 4.5rem));
     display: flex;
     flex-direction: column;
     overflow: hidden;
