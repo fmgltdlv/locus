@@ -1,8 +1,8 @@
 /**
- * Shared lean active-ticket list snapshot + fill-on-read dig-site polygon cache (APP_KV / D1 app_kv).
- * List and polygon caches are independently invalidated.
+ * Ticket list/polygon snapshots used to live in APP_KV. Tickets are device-only now;
+ * these helpers are no-ops so leftover callers do not write ticket payloads to Cloudflare.
  */
-import { deleteAppKv, getAppKv, setAppKv } from "./appKv.js";
+import { deleteAppKv } from "./appKv.js";
 
 export const LEAN_ACTIVE_LIST_SCHEMA_V = 3;
 export const TICKET_POLYGON_CACHE_SCHEMA_V = 1;
@@ -47,31 +47,18 @@ export function isLeanActiveListFresh(snapshot: LeanActiveListSnapshot | null, n
 }
 
 export async function getLeanActiveTicketList(
-  db: unknown,
-  orgId: unknown
+  _db: unknown,
+  _orgId: unknown
 ): Promise<LeanActiveListSnapshot | null> {
-  const raw = await getAppKv(db, orgActiveLeanListKey(orgId));
-  if (!raw) return null;
-  try {
-    const o = JSON.parse(raw) as LeanActiveListSnapshot;
-    if (!o || typeof o !== "object" || !Array.isArray(o.tickets)) return null;
-    return o;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export async function setLeanActiveTicketList(
-  db: unknown,
-  orgId: unknown,
-  tickets: unknown[]
+  _db: unknown,
+  _orgId: unknown,
+  _tickets: unknown[]
 ): Promise<void> {
-  const payload: LeanActiveListSnapshot = {
-    v: LEAN_ACTIVE_LIST_SCHEMA_V,
-    builtAt: Date.now(),
-    tickets: Array.isArray(tickets) ? tickets : [],
-  };
-  await setAppKv(db, orgActiveLeanListKey(orgId), JSON.stringify(payload));
+  /* tickets are stored on the device, not in Workers KV */
 }
 
 /** Clears lean list snapshot only — does not touch per-base polygon cache entries. */
@@ -84,43 +71,20 @@ export async function invalidateOrgActiveTicketListCache(db: unknown, orgId: unk
 }
 
 export async function getTicketPolygonCacheEntry(
-  db: unknown,
-  orgId: unknown,
-  normalizedBase: string
+  _db: unknown,
+  _orgId: unknown,
+  _normalizedBase: string
 ): Promise<TicketPolygonCacheEntry | null> {
-  if (!normalizedBase) return null;
-  const raw = await getAppKv(db, orgTicketPolygonCacheKey(orgId, normalizedBase));
-  if (!raw) return null;
-  try {
-    const o = JSON.parse(raw) as TicketPolygonCacheEntry;
-    if (!o || typeof o !== "object" || o.v !== TICKET_POLYGON_CACHE_SCHEMA_V) return null;
-    if (o.polygon == null) return null;
-    return o;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export async function setTicketPolygonCacheEntry(
-  db: unknown,
-  orgId: unknown,
-  normalizedBase: string,
-  entry: Omit<TicketPolygonCacheEntry, "v" | "builtAt"> & { v?: number; builtAt?: number }
+  _db: unknown,
+  _orgId: unknown,
+  _normalizedBase: string,
+  _entry: Omit<TicketPolygonCacheEntry, "v" | "builtAt"> & { v?: number; builtAt?: number }
 ): Promise<void> {
-  if (!normalizedBase || entry == null || entry.polygon == null) return;
-  const payload: TicketPolygonCacheEntry = {
-    v: TICKET_POLYGON_CACHE_SCHEMA_V,
-    builtAt: Date.now(),
-    polygon: entry.polygon,
-    minLng: entry.minLng ?? null,
-    minLat: entry.minLat ?? null,
-    maxLng: entry.maxLng ?? null,
-    maxLat: entry.maxLat ?? null,
-    pinLng: entry.pinLng ?? null,
-    pinLat: entry.pinLat ?? null,
-    ticketNumber: entry.ticketNumber,
-  };
-  await setAppKv(db, orgTicketPolygonCacheKey(orgId, normalizedBase), JSON.stringify(payload));
+  /* polygons are stored on the device, not in Workers KV */
 }
 
 export async function invalidateTicketPolygonCache(

@@ -133,12 +133,9 @@
         }
     }
 
-    /** Paint-only freshness for online IDB hydrate (15 min). */
+    /** Device IndexedDB is the ticket store — any saved list is usable. */
     function isIdbLeanListFreshForPaint(entry) {
-        if (!entry || !Array.isArray(entry.tickets) || !entry.tickets.length) return false;
-        var loadedAt = entry.loadedAt;
-        if (loadedAt == null || !Number.isFinite(loadedAt)) return false;
-        return Date.now() - loadedAt <= 15 * 60 * 1000;
+        return !!(entry && Array.isArray(entry.tickets) && entry.tickets.length);
     }
 
     window.offlineTickets = {

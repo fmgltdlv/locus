@@ -106,11 +106,16 @@ async function refreshTicketFrom811(ticketNumber, opts) {
     }
     try {
         const refreshCtx = getTicketRefreshRequestContext(ticketNumber);
+        const liveForBody =
+            (window.ORG_TICKETS || []).find(function (t) {
+                return t && t.ticketNumber != null && String(t.ticketNumber).trim() === String(ticketNumber).trim();
+            }) || null;
         const res = await window.authModule.apiRequest(`${window.authModule.API_BASE}/tickets/refresh`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 ticketNumber,
+                ticket: liveForBody,
                 refreshMode: 'lite',
                 ...(forceRefresh ? { forceRefresh: true } : {}),
                 ...(popupOpen ? { popupOpen: true } : {}),
@@ -429,44 +434,47 @@ function stampExpiredListScopeOnTickets(tickets) {
 async function fetchHubTicketSummaryPage(kind, orgId, opts) {
     const options = opts || {};
     const limit = normalizeHubTicketPageLimit(options.limit, options.maxLimit);
-    let url;
-    if (kind === 'expired') {
-        const range = options.range;
-        url = orgId
-            ? `${window.authModule.API_BASE}/tickets?organizationId=${encodeURIComponent(orgId)}&summary=1&expiredOnly=1&dateField=${encodeURIComponent(range.dateField)}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&limit=${limit}`
-            : `${window.authModule.API_BASE}/tickets?summary=1&expiredOnly=1&dateField=${encodeURIComponent(range.dateField)}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&limit=${limit}`;
-    } else {
-        url = orgId
-            ? `${window.authModule.API_BASE}/tickets?organizationId=${encodeURIComponent(orgId)}&summary=1&activeOnly=1&limit=${limit}`
-            : `${window.authModule.API_BASE}/tickets?includeShared=1&summary=1&activeOnly=1&limit=${limit}`;
+    if ((!window.ORG_TICKETS || !window.ORG_TICKETS.length) && window.offlineTickets && orgId != null) {
+        try {
+            const idbEntry = await window.offlineTickets.loadTicketsOrgFromIdb(orgId);
+            if (idbEntry && Array.isArray(idbEntry.tickets) && idbEntry.tickets.length) {
+                if (!window.ORG_TICKETS) window.ORG_TICKETS = [];
+                window.ORG_TICKETS.length = 0;
+                window.ORG_TICKETS.push.apply(window.ORG_TICKETS, idbEntry.tickets);
+            }
+        } catch (_e) {
+            /* keep empty */
+        }
     }
-    if (options.cursor) url += `&cursor=${encodeURIComponent(options.cursor)}`;
-    const raw = await window.authModule.apiRequest(url);
-    let list = raw && typeof raw === 'object' && Array.isArray(raw.tickets) ? raw.tickets : [];
+    let list = (window.ORG_TICKETS || []).filter(function (t) {
+        if (!t) return false;
+        return kind === 'expired' ? deviceTicketLooksExpired(t) : !deviceTicketLooksExpired(t);
+    });
     if (window.authModule.isTechInCurrentOrg && window.authModule.isTechInCurrentOrg()) {
         list = list.filter((t) => !t || !t.shared);
     }
+    const pageIndex = Math.max(1, parseInt(String(options.cursor || '1'), 10) || 1);
+    const start = (pageIndex - 1) * limit;
+    const page = list.slice(start, start + limit);
     const existing = Array.isArray(options.existingTickets) ? options.existingTickets : [];
-    const merged = mergeHubTicketSummaryPage(list, existing);
+    const merged = mergeHubTicketSummaryPage(page, existing);
     if (kind === 'expired') {
         stampExpiredListScopeOnTickets(merged);
     }
+    const hasMore = start + limit < list.length;
     return {
         tickets: merged,
-        hasMore: !!(raw && raw.hasMore),
-        nextCursor: raw && raw.nextCursor ? String(raw.nextCursor) : null,
+        hasMore,
+        nextCursor: hasMore ? String(pageIndex + 1) : null,
     };
 }
 
 async function loadHubExpiredInRangeCount(orgId, range) {
-    if (!orgId || !range || !window.authModule) return null;
+    if (!orgId || !window.authModule) return null;
     try {
-        const exp = await window.authModule.apiRequest(
-            `${window.authModule.API_BASE}/tickets/expired-count?organizationId=${encodeURIComponent(orgId)}&dateField=${encodeURIComponent(range.dateField)}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
-        );
-        return exp && typeof exp.expiredCount === 'number' && Number.isFinite(exp.expiredCount)
-            ? exp.expiredCount
-            : null;
+        return (window.ORG_TICKETS || []).filter(function (t) {
+            return t && deviceTicketLooksExpired(t);
+        }).length;
     } catch (_e) {
         return null;
     }
@@ -492,8 +500,18 @@ function applyHubActivePageToState(pageEntry, cacheKey, orgId) {
     };
 }
 
+function deviceTicketLooksExpired(t) {
+    if (!t || typeof t !== 'object') return false;
+    const st = String(t.computedWorkflowStatus || t.status || t.workflowStatus || '').toUpperCase();
+    if (st === 'EXPIRED') return true;
+    const exp = t.ticketExpiresAt || t.expirationDate || t.expiresAt;
+    if (!exp) return false;
+    const ms = Date.parse(exp);
+    return Number.isFinite(ms) && ms < Date.now();
+}
+
 /**
- * Paginated active rows for Ticket Hub (GET /tickets?activeOnly=1&summary=1).
+ * Paginated active rows for Ticket Hub from tickets stored on this device.
  * @param {{ pageDirection?: 'first'|'next'|'prev', forceRefresh?: boolean }} [opts]
  */
 async function loadActiveTicketsForHub(opts) {
@@ -544,26 +562,17 @@ async function loadActiveTicketsForHub(opts) {
     window.HUB_ACTIVE_LOADING = true;
     if (typeof setTicketListDataUpdating === 'function') setTicketListDataUpdating('active-load', true);
     try {
-        let cursor = null;
-        if (pageDirection === 'next' && sameContext && meta.nextCursor) {
-            cursor = meta.nextCursor;
-        } else if (pageDirection === 'prev' && pageIndex > 1) {
-            const prevEntry = pageCache[String(pageIndex)];
-            if (prevEntry && prevEntry.requestCursor != null) {
-                cursor = prevEntry.requestCursor;
-            } else if (pageCache[String(pageIndex - 1)] && pageCache[String(pageIndex - 1)].nextCursor) {
-                cursor = pageCache[String(pageIndex - 1)].nextCursor;
+        if ((!window.ORG_TICKETS || !window.ORG_TICKETS.length) && window.offlineTickets && orgId != null) {
+            const idbEntry = await window.offlineTickets.loadTicketsOrgFromIdb(orgId);
+            if (idbEntry && Array.isArray(idbEntry.tickets) && idbEntry.tickets.length) {
+                if (!window.ORG_TICKETS) window.ORG_TICKETS = [];
+                window.ORG_TICKETS.length = 0;
+                window.ORG_TICKETS.push.apply(window.ORG_TICKETS, idbEntry.tickets);
             }
         }
-        let url = orgId
-            ? `${window.authModule.API_BASE}/tickets?organizationId=${encodeURIComponent(orgId)}&summary=1&activeOnly=1&limit=${HUB_TICKET_PAGE_LIMIT}`
-            : `${window.authModule.API_BASE}/tickets?includeShared=1&summary=1&activeOnly=1&limit=${HUB_TICKET_PAGE_LIMIT}`;
-        if (cursor) url += `&cursor=${encodeURIComponent(cursor)}`;
-        const raw = await window.authModule.apiRequest(url);
-        let list = [];
-        if (raw && typeof raw === 'object' && Array.isArray(raw.tickets)) {
-            list = raw.tickets;
-        }
+        let list = (window.ORG_TICKETS || []).filter(function (t) {
+            return t && !deviceTicketLooksExpired(t);
+        });
         if (window.authModule.isTechInCurrentOrg && window.authModule.isTechInCurrentOrg()) {
             list = list.filter((t) => !t || !t.shared);
         }
@@ -580,17 +589,19 @@ async function loadActiveTicketsForHub(opts) {
                 ? mergeSummaryIntoCachedTicket(prev, summary)
                 : summary;
         });
-        const nextCursor = raw && raw.nextCursor ? String(raw.nextCursor) : null;
-        const hasMore = !!(raw && raw.hasMore);
+        const start = Math.max(0, (pageIndex - 1) * HUB_TICKET_PAGE_LIMIT);
+        const pageList = mergedList.slice(start, start + HUB_TICKET_PAGE_LIMIT);
+        const hasMore = start + HUB_TICKET_PAGE_LIMIT < mergedList.length;
+        const nextCursor = hasMore ? String(pageIndex) : null;
         pageCache[String(pageIndex)] = {
-            tickets: mergedList,
+            tickets: pageList,
             hasMore,
             nextCursor,
-            requestCursor: cursor,
+            requestCursor: null,
         };
         applyHubActivePageToState(
             {
-                tickets: mergedList,
+                tickets: pageList,
                 pageIndex,
                 hasMore,
                 nextCursor,
@@ -1057,26 +1068,17 @@ async function loadExpiredTicketsForHub(opts) {
     window.HUB_EXPIRED_LOADING = true;
     if (typeof setTicketListDataUpdating === 'function') setTicketListDataUpdating('expired-load', true);
     try {
-        let cursor = null;
-        if (pageDirection === 'next' && sameContext && meta.nextCursor) {
-            cursor = meta.nextCursor;
-        } else if (pageDirection === 'prev' && pageIndex > 1) {
-            const prevEntry = pageCache[String(pageIndex)];
-            if (prevEntry && prevEntry.requestCursor != null) {
-                cursor = prevEntry.requestCursor;
-            } else if (pageCache[String(pageIndex - 1)] && pageCache[String(pageIndex - 1)].nextCursor) {
-                cursor = pageCache[String(pageIndex - 1)].nextCursor;
+        if ((!window.ORG_TICKETS || !window.ORG_TICKETS.length) && window.offlineTickets && orgId != null) {
+            const idbEntry = await window.offlineTickets.loadTicketsOrgFromIdb(orgId);
+            if (idbEntry && Array.isArray(idbEntry.tickets) && idbEntry.tickets.length) {
+                if (!window.ORG_TICKETS) window.ORG_TICKETS = [];
+                window.ORG_TICKETS.length = 0;
+                window.ORG_TICKETS.push.apply(window.ORG_TICKETS, idbEntry.tickets);
             }
         }
-        let url = orgId
-            ? `${window.authModule.API_BASE}/tickets?organizationId=${encodeURIComponent(orgId)}&summary=1&expiredOnly=1&dateField=${encodeURIComponent(range.dateField)}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&limit=${HUB_TICKET_PAGE_LIMIT}`
-            : `${window.authModule.API_BASE}/tickets?summary=1&expiredOnly=1&dateField=${encodeURIComponent(range.dateField)}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&limit=${HUB_TICKET_PAGE_LIMIT}`;
-        if (cursor) url += `&cursor=${encodeURIComponent(cursor)}`;
-        const raw = await window.authModule.apiRequest(url);
-        let list = [];
-        if (raw && typeof raw === 'object' && Array.isArray(raw.tickets)) {
-            list = raw.tickets;
-        }
+        let list = (window.ORG_TICKETS || []).filter(function (t) {
+            return t && deviceTicketLooksExpired(t);
+        });
         if (window.authModule.isTechInCurrentOrg && window.authModule.isTechInCurrentOrg()) {
             list = list.filter((t) => !t || !t.shared);
         }
@@ -1093,17 +1095,19 @@ async function loadExpiredTicketsForHub(opts) {
                 ? mergeSummaryIntoCachedTicket(prev, summary)
                 : summary;
         });
-        const nextCursor = raw && raw.nextCursor ? String(raw.nextCursor) : null;
-        const hasMore = !!(raw && raw.hasMore);
+        const start = Math.max(0, (pageIndex - 1) * HUB_TICKET_PAGE_LIMIT);
+        const pageList = mergedList.slice(start, start + HUB_TICKET_PAGE_LIMIT);
+        const hasMore = start + HUB_TICKET_PAGE_LIMIT < mergedList.length;
+        const nextCursor = hasMore ? String(pageIndex) : null;
         pageCache[String(pageIndex)] = {
-            tickets: mergedList,
+            tickets: pageList,
             hasMore,
             nextCursor,
-            requestCursor: cursor,
+            requestCursor: null,
         };
         applyHubExpiredPageToState(
             {
-                tickets: mergedList,
+                tickets: pageList,
                 pageIndex,
                 hasMore,
                 nextCursor,
@@ -1114,17 +1118,7 @@ async function loadExpiredTicketsForHub(opts) {
             range
         );
         if (orgId && pageIndex === 1) {
-            try {
-                const exp = await window.authModule.apiRequest(
-                    `${window.authModule.API_BASE}/tickets/expired-count?organizationId=${encodeURIComponent(orgId)}&dateField=${encodeURIComponent(range.dateField)}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
-                );
-                window.HUB_EXPIRED_IN_RANGE_COUNT =
-                    exp && typeof exp.expiredCount === 'number' && Number.isFinite(exp.expiredCount)
-                        ? exp.expiredCount
-                        : null;
-            } catch (_e) {
-                window.HUB_EXPIRED_IN_RANGE_COUNT = null;
-            }
+            window.HUB_EXPIRED_IN_RANGE_COUNT = mergedList.length;
         }
     } catch (err) {
         console.error('Error loading expired tickets for hub:', err);

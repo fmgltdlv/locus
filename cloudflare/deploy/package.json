@@ -4,16 +4,10 @@
   "type": "module",
   "scripts": {
     "postinstall": "patch-package",
-    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy && node scripts/post-deploy-credential-repack.mjs",
-    "d1:migrate:local": "wrangler d1 migrations apply DB --local",
-    "d1:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "d1:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
-    "d1:migrate:core": "wrangler d1 migrations apply DB --remote --env core",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
     "deploy:staging": "node scripts/deploy-staging.mjs",
     "deploy:core": "node scripts/deploy-core.mjs",
-    "d1:seed:dev": "wrangler d1 execute DB --local --file=./seeds/dev_user.sql",
-    "d1:seed:renewal-mocks": "wrangler d1 execute DB --local --file=./seeds/dev_renewal_mock_tickets.sql",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -22,6 +22,32 @@ import * as pollHelpers from './pollHelpers.js';
 import { fanoutRefreshedTicketToSiblingRows } from './refreshFanout.js';
 import { canSkipRevisionFollowForLiteRefresh, finalizeMergedTicketForClient, resolveNgenJobNumberForTicket, runBackgroundOrgSyncAfterTicketRefresh, runBackgroundPersistAfterLiteRefresh, runNgenEnquiryRefreshIfConfiguredWithTimeout } from './refreshNgen.js';
 
+function clientTicketSnapshotFromBody(body: unknown): Record<string, unknown> | null {
+    const t = body && typeof body === 'object' ? (body as { ticket?: unknown }).ticket : null;
+    return t && typeof t === 'object' ? (t as Record<string, unknown>) : null;
+}
+
+function syntheticTicketRowForRefresh(
+    orgId: number,
+    ticketNumber: string,
+    snapshot: Record<string, unknown> | null
+) {
+    const jobRaw = snapshot && (snapshot.ngenJobNumber ?? snapshot.jobNumber);
+    const jobNum = jobRaw != null && Number.isFinite(Number(jobRaw)) ? Number(jobRaw) : null;
+    const parts = ticketBuilder.parseTicketNumberParts(ticketNumber);
+    return {
+        id: snapshot && snapshot.id != null ? snapshot.id : 0,
+        organization_id: orgId,
+        ticket_number: ticketNumber,
+        revision: parts.revisionSuffix || null,
+        ngen_job_number: jobNum,
+        job_number: jobNum,
+        created_at:
+            (snapshot && (snapshot.createdAt || snapshot.importedAt)) || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+    };
+}
+
 /** CJS helper is untyped — keep return as any until ngenClient is typed. */
 async function withNgenAuthRetry(...args: any[]): Promise<any> {
     return (withNgenAuthRetryRaw as (...a: any[]) => Promise<any>)(...args);
@@ -575,9 +601,11 @@ export function registerTicketsRefreshRoutes(tickets: TicketsApp) {
               return Date.now();
           };
           let phaseStartedAt = Date.now();
-          const row = await findFullTicketRowForOrg(db, orgId, ticketNumber);
+          const d1Row = await findFullTicketRowForOrg(db, orgId, ticketNumber);
+          const clientSnap = clientTicketSnapshotFromBody(req.body);
+          const row = d1Row || syntheticTicketRowForRefresh(orgId, ticketNumber, clientSnap);
           phaseStartedAt = markTiming('initialRowReadMs', phaseStartedAt);
-          if (!row) {
+          if (!row || !row.ticket_number) {
               return res.status(404).json({ error: 'Ticket not found' });
           }
           storageKey = row.ticket_number;
@@ -597,6 +625,10 @@ export function registerTicketsRefreshRoutes(tickets: TicketsApp) {
               }
           } catch (_) {
               ticketDataBefore = null;
+          }
+          if (!ticketDataBefore && clientSnap) {
+              ticketDataBefore = clientSnap;
+              if (clientSnap.source) source = clientSnap.source;
           }
           phaseStartedAt = markTiming('initialTicketBuildMs', phaseStartedAt);
 
@@ -695,10 +727,12 @@ export function registerTicketsRefreshRoutes(tickets: TicketsApp) {
               includeHistory: false,
               includeRevisionFollow: isLiteRefresh ? !skipRevisionFollow : true,
               leanPrev: isLiteRefresh,
+              ticketData: ticketDataBefore,
+              fallbackRow: row,
               timings,
               refreshArtifacts,
               stampFullDetailRefreshedAt: refreshCompletedAt,
-              deferPersist: isLiteRefresh,
+              deferPersist: isLiteRefresh || !d1Row,
           });
           const ngenMergedOk = !!(ngenResult && ngenResult.ok);
           if (ngenMergedOk) {
@@ -790,6 +824,10 @@ export function registerTicketsRefreshRoutes(tickets: TicketsApp) {
                       stampErr && stampErr.message ? stampErr.message : stampErr
                   );
               }
+          }
+
+          if (!d1Row) {
+              return res.status(404).json({ error: 'Ticket not found' });
           }
 
           phaseStartedAt = Date.now();

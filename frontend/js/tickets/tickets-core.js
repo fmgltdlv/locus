@@ -289,9 +289,75 @@ function usanPollResultTouchedTickets(r) {
     const nRef = Number(r.refreshedExistingCount);
     if (Number.isFinite(nImp) && nImp > 0) return true;
     if (Number.isFinite(nRef) && nRef > 0) return true;
+    if (Array.isArray(r.tickets) && r.tickets.length > 0) return true;
     if (Array.isArray(r.imported) && r.imported.length > 0) return true;
     if (Array.isArray(r.refreshedExisting) && r.refreshedExisting.length > 0) return true;
     return false;
+}
+
+function ticketBaseMergeKey(ticket) {
+    if (!ticket) return '';
+    const tn = String(ticket.ticketNumber || ticket.id || '').trim();
+    if (!tn) return '';
+    const mod = window.ticketImporterModule;
+    if (mod && typeof mod.normalizeTicketBase === 'function') {
+        return String(mod.normalizeTicketBase(tn) || tn.split('-')[0]).trim();
+    }
+    return tn.split('-')[0];
+}
+
+function mergeUsanPollTicketsByBase(existing, incoming) {
+    const byBase = new Map();
+    (existing || []).forEach(function (t) {
+        const k = ticketBaseMergeKey(t);
+        if (k) byBase.set(k, t);
+    });
+    (incoming || []).forEach(function (t) {
+        if (!t) return;
+        const k = ticketBaseMergeKey(t);
+        if (!k) return;
+        const prev = byBase.get(k);
+        byBase.set(k, prev ? Object.assign({}, prev, t) : t);
+    });
+    return Array.from(byBase.values());
+}
+
+/** Merge USAN poll rows into this device's IndexedDB list (do not drop tickets outside the poll window). */
+async function applyUsanPollTicketsToDevice(orgId, pollResult) {
+    const incoming = Array.isArray(pollResult && pollResult.tickets)
+        ? pollResult.tickets
+        : Array.isArray(pollResult && pollResult.imported)
+          ? pollResult.imported
+          : [];
+    let existing = Array.isArray(window.ORG_TICKETS) ? window.ORG_TICKETS.slice() : [];
+    if (
+        !existing.length &&
+        window.offlineTickets &&
+        typeof window.offlineTickets.loadTicketsOrgFromIdb === 'function'
+    ) {
+        try {
+            const idbEntry = await window.offlineTickets.loadTicketsOrgFromIdb(orgId);
+            if (idbEntry && Array.isArray(idbEntry.tickets)) existing = idbEntry.tickets.slice();
+        } catch (e) {
+            console.warn('[tickets] merge poll into device store:', e.message || e);
+        }
+    }
+    const list = mergeUsanPollTicketsByBase(existing, incoming);
+    if (!window.ORG_TICKETS) window.ORG_TICKETS = [];
+    window.ORG_TICKETS.length = 0;
+    window.ORG_TICKETS.push.apply(window.ORG_TICKETS, list);
+    if (typeof ensureTicketStatusForMap === 'function') {
+        window.ORG_TICKETS.forEach(function (t) {
+            ensureTicketStatusForMap(t);
+        });
+    }
+    const usernames = window.TICKET_HUB_ORG_USERNAMES || [];
+    if (typeof putTicketsOrgCache === 'function') {
+        putTicketsOrgCache(orgId, window.ORG_TICKETS, usernames);
+    }
+    if (window.offlineTickets && typeof window.offlineTickets.persistTicketsOrgSnapshot === 'function') {
+        void window.offlineTickets.persistTicketsOrgSnapshot(orgId, window.ORG_TICKETS, usernames);
+    }
 }
 
 /**
@@ -346,7 +412,8 @@ async function runIncrementalUsanListSyncChain() {
         return;
     }
     try {
-        await loadTicketsForCurrentOrg({ forceRefresh: true });
+        await applyUsanPollTicketsToDevice(orgId, syncResult);
+        await loadTicketsForCurrentOrg({ forceRefresh: false });
     } catch (e2) {
         console.warn('[tickets] load after list sync', e2);
     }
@@ -379,6 +446,7 @@ async function refreshTicketLiteForSelection(ticketNumber, opts) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 ticketNumber: tn,
+                ticket: ticket || null,
                 skipPacEnrichment: true,
                 refreshMode: 'lite',
                 ...(forceRefresh ? { forceRefresh: true } : {}),

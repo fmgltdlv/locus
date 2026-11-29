@@ -14,11 +14,6 @@ head_sampling_rate = 1
 [env.core]
 name = "corebe"
 
-[[env.core.d1_databases]]
-binding = "DB"
-database_name = "ayodb-core"
-database_id = "03915865-76e7-42ca-8729-30663eaafbca"
-
 [[env.core.r2_buckets]]
 binding = "R2"
 bucket_name = "ayophotos-core"
@@ -50,7 +45,6 @@ APP_ENV = "core"
 JWT_EXPIRY = "7d"
 PASSWORD_RESET_ORIGIN = "https://core.ayowerks.com"
 CORS_ORIGINS = "https://core.ayowerks.com,https://corebe.ayowerks.com"
-USAN_POLL_CREDENTIALS_MODE = "per_organization"
 USAN_POLL_NGEN_THROTTLE_MS = "10"
 NGEN_USAN_LIST_FP_CACHE = "1"
 USAN_LIST_INCREMENTAL_DAYS_BACK = "7"
@@ -61,7 +55,6 @@ TICKET_DETAIL_COOP_LOCK_MS = "120000"
 ENABLE_TICKET_RENEWAL = "1"
 GEOCODING_BIAS_BBOX = "-120.006,35.002,-114.04,42.002"
 WORKER_ORIGIN = "https://core.ayowerks.com"
-CREDENTIAL_REPACK_ORIGIN = "https://corebe.thefieldmappinggroup.workers.dev"
 
 [[env.core.workflows]]
 name = "submit-job-core"

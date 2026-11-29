@@ -32,7 +32,7 @@
                 <p class="onecall-panel__tagline" data-auth-brand="tagline" hidden></p>
             </header>
             <div class="onecall-panel__body">
-                <h1 class="onecall-panel__title">Sign in</h1>
+                <h1 class="onecall-panel__title">Access required</h1>
 
                 <div class="error-message" id="errorMessage"></div>
 
@@ -127,84 +127,28 @@
             const errorMessage = document.getElementById('errorMessage');
             const loginButton = document.getElementById('loginButton');
 
-            if (window.CORE_PRODUCT === true) {
-                const termsRow = document.querySelector('.onecall-terms');
-                const acceptTermsField = document.getElementById('acceptTerms');
-                if (termsRow) termsRow.hidden = true;
-                if (acceptTermsField) {
-                    acceptTermsField.required = false;
-                    acceptTermsField.removeAttribute('required');
-                }
-            }
+            if (loginForm) loginForm.hidden = true;
+            if (loginButton) loginButton.hidden = true;
+            const forgot = document.querySelector('.forgot-password');
+            if (forgot) forgot.hidden = true;
+            const termsRow = document.querySelector('.onecall-terms');
+            if (termsRow) termsRow.hidden = true;
+            const remember = document.querySelector('.remember-me');
+            if (remember) remember.hidden = true;
 
-            function showError(message) {
-                errorMessage.textContent = message;
+            if (errorMessage) {
+                errorMessage.textContent =
+                    'This app is not using a built-in password login. Sign in through your organization (for example Cloudflare Access), then open this page again.';
                 errorMessage.classList.add('show');
-                setTimeout(() => {
-                    errorMessage.classList.remove('show');
-                }, 5000);
             }
 
-            function hideError() {
-                errorMessage.classList.remove('show');
-            }
-
-            loginForm.addEventListener('submit', async function (e) {
-                e.preventDefault();
-                hideError();
-
-                const email = document.getElementById('email').value.trim();
-                const password = document.getElementById('password').value;
-                const rememberMe = document.getElementById('rememberMe').checked;
-                const acceptTermsEl = document.getElementById('acceptTerms');
-                const requirePrivacy = window.CORE_PRODUCT !== true;
-
-                if (requirePrivacy && acceptTermsEl && !acceptTermsEl.checked) {
-                    showError('Please accept the Privacy Policy to continue.');
-                    return;
-                }
-
-                if (!email || !password) {
-                    showError('Please enter both email and password');
-                    return;
-                }
-
-                if (window.setLoginButtonBusy) {
-                    window.setLoginButtonBusy(loginButton, true, 'Logging in…');
-                } else {
-                    loginButton.disabled = true;
-                    loginButton.textContent = 'Logging in…';
-                }
-
-                let loginSucceeded = false;
+            if (window.authModule && typeof window.authModule.ensureSession === 'function') {
                 try {
-                    const result = await window.authModule.login(email, password);
-
-                    if (result.success) {
-                        loginSucceeded = true;
-                        if (rememberMe) {
-                            localStorage.setItem('rememberMe', 'true');
-                        } else {
-                            localStorage.removeItem('rememberMe');
-                        }
-
-                        window.location.href = 'index.html';
-                    } else {
-                        showError(result.error || 'Invalid credentials');
-                    }
-                } catch (error) {
-                    showError(error.message || 'An error occurred. Please try again.');
-                } finally {
-                    if (loginSucceeded) return;
-                    if (window.setLoginButtonBusy) {
-                        window.setLoginButtonBusy(loginButton, false, 'Log in');
-                    } else {
-                        loginButton.disabled = false;
-                        loginButton.textContent = 'Log in';
-                    }
+                    await window.authModule.ensureSession();
+                } catch (_e) {
+                    /* stay on unauthorized page */
                 }
-            });
-
+            }
             if (window.authModule && window.authModule.isAuthenticated()) {
                 window.location.href = 'index.html';
             }

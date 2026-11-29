@@ -6,7 +6,8 @@ import { markPacPollManualSucceeded, tryBeginAutomaticUsanListPollForOrg, tryBeg
 import { invalidateOrgActiveTicketListCache } from '../../lib/ticketListCache.js';
 import { getNgenCredentialsForPoll, validateNgenPollCanRun } from '../../lib/pacPollNgenCredentials.cjs';
 import { discoverNgenEnquiriesForPoll } from '../../lib/ngenUsanListDiscovery.cjs';
-import { fingerprintNgenSearchListItem } from '../../lib/ngenEnquiryMerge.cjs';
+import { fingerprintNgenSearchListItem, buildTicketDataFromNgenSearchListItem } from '../../lib/ngenEnquiryMerge.cjs';
+import { hasSqlDatabase } from '../../envContext.js';
 import { allRows } from '../../lib/db.cjs';
 import * as ticketBuilder from '../../lib/ticketBuilder.cjs';
 import { errorResponseBody, logErrorIncident } from '../../lib/appErrors.cjs';
@@ -22,7 +23,7 @@ import * as pollHelpers from './pollHelpers.js';
  * nGen discovery for list poll: **SearchCurrentUserEnquiriesAsync** (paged), plus **GetCurrentUserProfileAsync** `recentEnquiries`
  * and recent app **create** submit `newEnquiryId` values (GetCurrentUserEnquiryAsync each), then import per row.
  * Rows are keyed by base request number. Public POSR/map is **not** mixed into this poll path (use explicit nv import when enabled).
- * List auth: {@link getNgenCredentialsForPoll} — org **master** `organization_pacweb_accounts` first; global `USAN_SERVICE_*` only when `APP_ENV` is `development`, `dev`, `test`, or `local` and mode is not `per_organization`. Sub-accounts are identity-only.
+ * List auth: {@link getNgenCredentialsForPoll} — Worker env `USAN_SERVICE_*` (or NGEN_* aliases).
  *
  * When `organization_pacweb_accounts` is set, imports always **land in the hub org** (poller); if `lodgedByUserName` matches another org, a **duplicate** import runs there. Unmatched `lodgedBy` (with accounts configured) is queued to `pac_unassigned_import_queue` in addition to the hub import.
  *
@@ -449,7 +450,7 @@ export async function runPacwebPollCore(req, opts) {
                 });
             }
 
-            let skipImportLoop = false;
+            let skipImportLoop = !hasSqlDatabase();
             if (allHubFpMatch && pacAccounts.length > 0) {
                 const tierB = await pollHelpers.importLoopWouldSkipAllByFingerprint({
                     uniqueRn,
@@ -673,13 +674,16 @@ export async function runPacwebPollCore(req, opts) {
             await setUsanListLastSyncForOrg(db, orgId);
         }
 
-        if (fullRange) {
-            orgsToInvalidateLeanList.add(Number(orgId));
+        const leanTickets = [];
+        for (const rn of uniqueRn) {
+            const item = requestNumberToSearchItem.get(rn);
+            const t = buildTicketDataFromNgenSearchListItem(item);
+            if (!t) continue;
+            t.organizationId = orgId;
+            if (t.id == null) t.id = rn;
+            if (!t.createdAt && t.importedAt) t.createdAt = t.importedAt;
+            leanTickets.push(t);
         }
-        // Await clears so the poll response is not followed by a stale lean-list cache hit.
-        await Promise.all(
-            [...orgsToInvalidateLeanList].map((oid) => invalidateOrgActiveTicketListCache(db, oid))
-        );
 
         return {
             kind: 'ok',
@@ -694,7 +698,7 @@ export async function runPacwebPollCore(req, opts) {
                 sourceJobRows: discoveryStats ? discoveryStats.searchRows : allEnquiryItems.length,
                 discovery: discoveryStats,
                 uniqueRequestNumbers: uniqueRn.length,
-                importedCount: imported.length,
+                importedCount: leanTickets.length,
                 skippedExisting,
                 refreshedExistingCount,
                 skippedExistingNoNotifications,
@@ -713,7 +717,8 @@ export async function runPacwebPollCore(req, opts) {
                 isMyJobsView: isMyJobsView ? true : false,
                 fromDate,
                 toDate,
-                imported,
+                tickets: leanTickets,
+                imported: leanTickets.length ? leanTickets : imported,
                 refreshedExisting,
                 existingRefreshErrors,
                 errors,

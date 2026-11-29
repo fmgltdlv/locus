@@ -34,3 +34,11 @@ export function getEnv(): Env {
 export function getWorkerKv(): KVNamespace | undefined {
   return getEnv().APP_KV;
 }
+
+export function hasSqlDatabase(): boolean {
+  try {
+    return !!getEnv().DB;
+  } catch {
+    return false;
+  }
+}

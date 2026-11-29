@@ -9,5 +9,5 @@
     "databaseId": "00000000-0000-0000-0000-000000000000"
   },
   "pagesFrontendUrl": "https://your-pages-project.pages.dev",
-  "notes": "The browser never connects to D1. Only the Worker uses D1 via wrangler.toml [[d1_databases]]. Point the frontend at workersDevUrl (scheme + host, no trailing slash) as API_BASE_URL."
+  "notes": "The browser never stores USAN passwords. Set Worker secrets USAN_SERVICE_USERNAME and USAN_SERVICE_PASSWORD. Point the frontend at workersDevUrl (scheme + host, no trailing slash) as API_BASE_URL, or use same-origin Core assets."
 }

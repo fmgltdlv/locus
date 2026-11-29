@@ -44,7 +44,7 @@ export function registerDetailNgenRoutes(tickets: TicketsApp) {
       if (!svc || !svc.user || !svc.pass) {
           return sendAppError(res, db, createAppError('NGEN_HISTORY_CREDENTIALS_MISSING', {
               internalMessage:
-                  'No nGen credentials for this organization. Add a master organization_pacweb_accounts password, or in local dev set APP_ENV=development and USAN_SERVICE_* when not using per_organization poll mode.',
+                  'No nGen credentials. Set Worker secrets USAN_SERVICE_USERNAME and USAN_SERVICE_PASSWORD.',
               meta: { ticketNumber: rawTn, orgId },
           }), {
               req,
@@ -200,7 +200,7 @@ export function registerDetailNgenRoutes(tickets: TicketsApp) {
       if (!svc || !svc.user || !svc.pass) {
           return sendAppError(res, db, createAppError('NGEN_HISTORY_CREDENTIALS_MISSING', {
               internalMessage:
-                  'No nGen credentials for this organization. Add a master organization_pacweb_accounts password, or in local dev set APP_ENV=development and USAN_SERVICE_* when not using per_organization poll mode.',
+                  'No nGen credentials. Set Worker secrets USAN_SERVICE_USERNAME and USAN_SERVICE_PASSWORD.',
               meta: { ticketNumber: rawTn, orgId },
           }), {
               req,

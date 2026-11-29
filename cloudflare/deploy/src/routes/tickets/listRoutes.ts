@@ -15,10 +15,7 @@ import {
 import {
     TICKET_ROW_SELECT, TICKET_ROW_SELECT_LEAN, assertNotTechWrite, buildTicketResponseForClient, buildTicketExpiredListItemForClient, buildTicketListSummaryFromRow, currentFullRequestNumberFromRow, decodeExpiredListCursor, decodeTicketListCursor, encodeExpiredListCursor, encodeTicketListCursor, parseHubExpiredListDateRange, ticketHubDateRangeSqlPredicate, ticketHubFilterDateSqlExpr, findFullTicketRowForOrg, getWrittenTicketId, loadAssigneesMapForTicketIds, loadEarliestPosr000IsoMap, ticketVisibleToTech, ticketActiveListSqlPredicate, ticketExpiredListSqlPredicate, attachAssigneeSummaryFromList, attachWorkflowAckToSummaryTicket, stripSlimSummaryTicketForClient, loadWorkflowAckContextForOrg, workflowStatusOptionsFromContext } from '../ticketRowHelpers.js';
 import {
-    getLeanActiveTicketList,
-    isLeanActiveListFresh,
     pageTicketsByCreatedAtIdCursor,
-    setLeanActiveTicketList,
     invalidateOrgActiveTicketListCache,
 } from '../../lib/ticketListCache.js';
 import type { TicketsApp } from './types.js';
@@ -469,46 +466,8 @@ export function registerTicketsListRoutes(tickets: TicketsApp) {
                           return accumulated;
                       };
 
-                      let allLean = null;
-                      let listCache = 'miss';
-                      const snap = await getLeanActiveTicketList(db, orgId);
-                      if (isLeanActiveListFresh(snap)) {
-                          allLean = snap.tickets;
-                          listCache = 'hit';
-                          const beforeStamp = (allLean || []).map((t) =>
-                              t
-                                  ? `${t.computedWorkflowStatus}|${t.expiringSoonDays}|${t.hasWorkflowAck}`
-                                  : ''
-                          );
-                          await Promise.all(
-                              (allLean || []).map((t) => attachComputedWorkflowStatus(t, orgId))
-                          );
-                          const stampChanged = (allLean || []).some((t, i) => {
-                              const after = t
-                                  ? `${t.computedWorkflowStatus}|${t.expiringSoonDays}|${t.hasWorkflowAck}`
-                                  : '';
-                              return after !== beforeStamp[i];
-                          });
-                          if (stampChanged) {
-                              scheduleWaitUntil(
-                                  c,
-                                  setLeanActiveTicketList(db, orgId, allLean).catch((e) => {
-                                      console.warn(
-                                          '[tickets] lean list cache restamp:',
-                                          e && e.message ? e.message : e
-                                      );
-                                  })
-                              );
-                          }
-                      } else {
-                          allLean = await buildAllActiveLeanFromD1();
-                          scheduleWaitUntil(
-                              c,
-                              setLeanActiveTicketList(db, orgId, allLean).catch((e) => {
-                                  console.warn('[tickets] lean list cache write:', e && e.message ? e.message : e);
-                              })
-                          );
-                      }
+                      const allLean = [];
+                      const listCache = 'device';
                       console.log(
                           `📋 Lean active summary for organization ${orgId}: ${allLean.length} rows (cache=${listCache})`
                       );

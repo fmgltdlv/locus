@@ -617,7 +617,12 @@ export async function runNgenEnquiryRefreshIfConfigured(db, orgId, userId, stora
     };
     const ticketBase = ticketBuilder.normalizeTicketBase(storageKey) || storageKey;
     let phaseStartedAt = Date.now();
-    let jobNum = await resolveNgenJobNumberForTicket(db, orgId, storageKey);
+    let jobNum = await resolveNgenJobNumberForTicket(
+        db,
+        orgId,
+        storageKey,
+        opts.ticketData || opts.leanPrev || null
+    );
     phaseStartedAt = markTiming('resolveJobNumberMs', phaseStartedAt);
     if (jobNum == null) {
         console.log('[ticketRefresh] runNgenEnquiryRefreshIfConfigured skip: no job_number / tickets.job_number', {
@@ -777,7 +782,7 @@ export async function runNgenEnquiryRefreshIfConfigured(db, orgId, userId, stora
         });
     }
 
-    const row = await findFullTicketRowForOrg(db, orgId, storageKey);
+    const row = (await findFullTicketRowForOrg(db, orgId, storageKey)) || opts.fallbackRow || null;
     phaseStartedAt = markTiming('readTicketRowMs', phaseStartedAt);
     if (!row) {
         return { ok: false };
@@ -787,6 +792,9 @@ export async function runNgenEnquiryRefreshIfConfigured(db, orgId, userId, stora
         prev = await buildTicketResponseForClient(db, orgId, row);
     } catch (_) {
         prev = {};
+    }
+    if ((!prev || typeof prev !== 'object' || !Object.keys(prev).length) && opts.ticketData) {
+        prev = opts.ticketData;
     }
     phaseStartedAt = markTiming('buildPreviousTicketMs', phaseStartedAt);
 

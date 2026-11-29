@@ -17,13 +17,4 @@ function run(cmd, env = {}) {
   });
 }
 
-run("npm run d1:migrate:staging");
 run("npx wrangler deploy --env staging");
-try {
-  run("node scripts/post-deploy-credential-repack.mjs", { WRANGLER_ENV: "staging" });
-} catch (err) {
-  console.warn(
-    "[deploy-staging] credential repack skipped or failed (often DNS not ready for the staging API host).",
-    err instanceof Error ? err.message : err
-  );
-}

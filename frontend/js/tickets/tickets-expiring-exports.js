@@ -45,6 +45,7 @@ window.ticketsModule = {
     runIncrementalUsanListSyncChain,
     runIncrementalPacPollChain: runIncrementalUsanListSyncChain,
     usanPollResultTouchedTickets,
+    applyUsanPollTicketsToDevice,
     setTicketListUsanSyncing,
     setTicketListDataUpdating,
     setTicketListProgressiveLoadedCount,

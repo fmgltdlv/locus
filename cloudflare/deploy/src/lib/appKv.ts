@@ -63,12 +63,16 @@ export async function getAppKv(db: unknown, key: string): Promise<string | null>
     const v = await kv.get(KV_PREFIX + key, "text");
     return v != null && v !== "" ? v : null;
   }
-  const row = (await getRow(
-    db,
-    "SELECT value FROM app_kv WHERE key = ?",
-    [key]
-  )) as { value?: string } | null;
-  return row && row.value != null ? String(row.value) : null;
+  try {
+    const row = (await getRow(
+      db,
+      "SELECT value FROM app_kv WHERE key = ?",
+      [key]
+    )) as { value?: string } | null;
+    return row && row.value != null ? String(row.value) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

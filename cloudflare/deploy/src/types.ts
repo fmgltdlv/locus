@@ -16,7 +16,8 @@ export type SendEmailBinding = {
 
 /** Cloudflare bindings + secrets (see wrangler.toml / dashboard) */
 export type Env = {
-  DB: D1Database;
+  /** Optional leftover D1 binding; Core runs without SQL. */
+  DB?: D1Database;
   R2?: R2Bucket;
   /** App coordination keys (nGen list poll locks, operator directory, UI prefs, ticket hub) — see wrangler [[kv_namespaces]] */
   APP_KV?: KVNamespace;
@@ -36,17 +37,15 @@ export type Env = {
   JWT_EXPIRY?: string;
   /** Optional: explicit public catalog org id (defaults to is_public_catalog = 1 row) */
   PUBLIC_CATALOG_ORG_ID?: string;
-  /** Master key material for AES-GCM of `organization_pacweb_accounts.password_encrypted`. Prefer `wrangler secret put` before GA; beta may use `[vars]`. */
+  /** @deprecated D1 credential encryption; unused after env-only nGen login. */
   NGEN_CREDENTIALS_KEY?: string;
-  /** Optional prior primary during rotation (decrypt-only); unset after bulk repack. */
   NGEN_CREDENTIALS_KEY_OLD?: string;
-  /** Shared secret for `POST /api/internal/credential-repack-masters` (header `X-Ngen-Credential-Repack-Secret`). */
   NGEN_CREDENTIAL_REPACK_SECRET?: string;
   /** Public API origin. Signup verify links use this. Repack falls back here only if CREDENTIAL_REPACK_ORIGIN is unset. */
   WORKER_ORIGIN?: string;
   /** workers.dev origin for the post-deploy repack POST. Not read by request handlers. */
   CREDENTIAL_REPACK_ORIGIN?: string;
-  /** Global nGen / USAN service login (optional). Used only when APP_ENV is development, dev, test, or local and poll mode is not per_organization. */
+  /** nGen / USAN service login (Worker secrets). */
   USAN_SERVICE_USERNAME?: string;
   USAN_SERVICE_PASSWORD?: string;
   USAN_POLL_CREDENTIALS_MODE?: string;
@@ -66,6 +65,14 @@ export type Env = {
   NGEN_ACCESS_TOKEN_CACHE_TTL_MS?: string;
   /** Deployment environment marker. Use "production" for deployed Workers. */
   APP_ENV?: string;
+  /** When `"1"`, GET /api/auth/session issues a local operator token without Cloudflare Access. */
+  ALLOW_STUB_SESSION?: string;
+  /**
+   * Cloudflare Access team host (`yourteam` or `yourteam.cloudflareaccess.com`) and application AUD.
+   * Required to accept `Cf-Access-Jwt-Assertion` (JWKS-verified).
+   */
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
   /** When `"1"`, Ticket Hub bulk renewal (POST /api/tickets/renew) is enabled. */
   ENABLE_TICKET_RENEWAL?: string;
   /**

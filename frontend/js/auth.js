@@ -43,6 +43,38 @@ function getFriendlyErrorMessage(error) {
     return error.displayMessage || error.message || String(error);
 }
 
+function applySessionPayload(data) {
+    if (!data || !data.token || !data.user) return false;
+    authToken = data.token;
+    activeOrganizationId = null;
+    currentUser = data.user;
+    localStorage.setItem('authToken', authToken);
+    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    return true;
+}
+
+/**
+ * Mint or refresh an app session via Cloudflare Access (or local stub).
+ * Does not use a Locus user table.
+ */
+async function ensureSession() {
+    try {
+        const headers = { Accept: 'application/json' };
+        if (authToken) headers.Authorization = 'Bearer ' + authToken;
+        const response = await fetch(`${getApiBase()}/auth/session`, {
+            method: 'GET',
+            credentials: 'include',
+            headers,
+        });
+        if (!response.ok) return false;
+        const data = await response.json();
+        return applySessionPayload(data);
+    } catch (error) {
+        console.warn('ensureSession:', error);
+        return false;
+    }
+}
+
 // Initialize auth from localStorage
 function initAuth() {
     authToken = localStorage.getItem('authToken');
@@ -77,14 +109,9 @@ async function login(email, password) {
         }
 
         const data = JSON.parse(await response.text());
-        authToken = data.token;
-        activeOrganizationId = null;
-        currentUser = data.user;
-
-        // Store in localStorage
-        localStorage.setItem('authToken', authToken);
-        localStorage.setItem('currentUser', JSON.stringify(currentUser));
-
+        if (!applySessionPayload(data)) {
+            throw decorateApiError('Invalid session response', data);
+        }
         return { success: true, user: currentUser };
     } catch (error) {
         console.error('Login error:', error);
@@ -347,6 +374,7 @@ async function apiRequest(url, options = {}) {
         try {
             response = await fetch(fullUrl, {
                 ...options,
+                credentials: 'include',
                 headers
             });
         } catch (fetchErr) {
@@ -420,6 +448,7 @@ async function usanPollStream(path, body, onProgress) {
         try {
             response = await fetch(fullUrl, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${authToken}`,
@@ -509,6 +538,7 @@ initAuth();
 // Export functions
 window.authModule = {
     login,
+    ensureSession,
     requestPasswordReset,
     resetPassword,
     logout,

@@ -223,182 +223,56 @@ async function loadTicketsForCurrentOrgCore(opts) {
 
         if (!forceRefresh && areTicketsFreshForOrg(orgId)) {
             await finishTicketsLoadFromMemory(applySelectionRenderAndMaybePopup);
-            // Hub count chips are secondary — fetch after paint so they do not starve the list GET under rate limits.
-            if (orgId) {
-                void (async () => {
-                    try {
-                        const [ctx, exp, cancelled] = await Promise.all([
-                            window.authModule.apiRequest(
-                                `${window.authModule.API_BASE}/tickets/lodged-by-context?organizationId=${orgId}`
-                            ),
-                            window.authModule.apiRequest(
-                                `${window.authModule.API_BASE}/tickets/expired-count?organizationId=${orgId}`
-                            ),
-                            window.authModule.apiRequest(
-                                `${window.authModule.API_BASE}/tickets/cancelled-count?organizationId=${orgId}`
-                            ),
-                        ]);
-                        window.TICKET_HUB_ORG_USERNAMES =
-                            ctx && Array.isArray(ctx.orgUsernames) ? ctx.orgUsernames : [];
-                        window.TICKETS_EXPIRED_DB_COUNT =
-                            exp && typeof exp.expiredCount === 'number' && Number.isFinite(exp.expiredCount)
-                                ? exp.expiredCount
-                                : null;
-                        window.TICKETS_CANCELLED_DB_COUNT =
-                            cancelled &&
-                            typeof cancelled.cancelledCount === 'number' &&
-                            Number.isFinite(cancelled.cancelledCount)
-                                ? cancelled.cancelledCount
-                                : null;
-                        if (window.ticketHubModule && typeof window.ticketHubModule.redrawIfOpen === 'function') {
-                            window.ticketHubModule.redrawIfOpen();
-                        } else if (typeof window.renderHubStats === 'function') {
-                            window.renderHubStats();
-                        }
-                    } catch (ctxErr) {
-                        console.warn('lodged-by-context / expired-count / cancelled-count (fresh skip):', ctxErr);
-                    }
-                })();
-            }
             return;
         }
 
-        const buildActiveTicketsUrl = (cursor) => {
-            const base = orgId
-                ? `${window.authModule.API_BASE}/tickets?organizationId=${orgId}&summary=1&limit=${SIDEBAR_TICKET_PAGE_LIMIT}&activeOnly=1`
-                : `${window.authModule.API_BASE}/tickets?includeShared=1&summary=1&limit=${SIDEBAR_TICKET_PAGE_LIMIT}&activeOnly=1`;
-            return cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : base;
-        };
-        let ctxUsernames = [];
+        let ctxUsernames = window.TICKET_HUB_ORG_USERNAMES || [];
         window.TICKETS_EXPIRED_DB_COUNT = null;
         window.TICKETS_CANCELLED_DB_COUNT = null;
-        window.TICKET_HUB_ORG_USERNAMES = ctxUsernames;
 
         if (!window.ORG_TICKETS) window.ORG_TICKETS = [];
-        // Merge each page against the detail cached before this load (preserves history/photos on summary rows).
-        const previousTickets = window.ORG_TICKETS.slice();
-        const cacheMap =
-            typeof indexTicketsForSummaryMerge === 'function'
-                ? indexTicketsForSummaryMerge(previousTickets)
-                : new Map(previousTickets.map((t) => [String(t && t.id), t]));
-        const isTechViewer = !!(window.authModule.isTechInCurrentOrg && window.authModule.isTechInCurrentOrg());
-        const mergeActivePage = (list) =>
-            list.map((summary) => {
-                const prev =
-                    typeof findCachedTicketForSummary === 'function'
-                        ? findCachedTicketForSummary(summary, cacheMap)
-                        : cacheMap.get(String(summary && summary.id));
-                return prev && typeof mergeSummaryIntoCachedTicket === 'function'
-                    ? mergeSummaryIntoCachedTicket(prev, summary)
-                    : summary;
-            });
-
-        // Page through ALL active tickets (server clamps page size to 500). Safety bound avoids runaway loops.
-        const ACTIVE_TICKET_PAGE_MAX = 40;
-        const accumulatedActive = [];
-        let activeCursor = null;
-        let activePageNum = 0;
-        do {
-            const raw = await window.authModule.apiRequest(buildActiveTicketsUrl(activeCursor));
-            let list = [];
-            if (raw && typeof raw === 'object' && raw.listMode === 'summary' && Array.isArray(raw.tickets)) {
-                list = raw.tickets;
-            } else if (Array.isArray(raw)) {
-                list = raw;
-            }
-            if (isTechViewer) {
-                list = list.filter((t) => !t || !t.shared);
-            }
-            const beforeLen = accumulatedActive.length;
-            const mergedPage = mergeActivePage(list);
-            accumulatedActive.push(...mergedPage);
-            const newTickets = accumulatedActive.slice(beforeLen);
-            // Progressive feedback: update the (virtualized) sidebar list as pages stream in.
-            window.ORG_TICKETS.length = 0;
-            window.ORG_TICKETS.push(...accumulatedActive);
-            if (typeof ensureTicketStatusForMap === 'function') {
-                window.ORG_TICKETS.forEach((t) => ensureTicketStatusForMap(t));
-            }
-            if (typeof setTicketListProgressiveLoadedCount === 'function') {
-                setTicketListProgressiveLoadedCount(accumulatedActive.length);
-            }
-            if (beforeLen === 0) {
-                renderTickets();
-                updateTicketsLayerControl();
-                notifyListDisplayReady();
-            } else if (typeof scheduleAppendTicketsToMap === 'function') {
-                scheduleAppendTicketsToMap(newTickets);
-            }
-            renderTicketList();
-
-            activePageNum += 1;
-            const hasMore = !!(raw && typeof raw === 'object' && raw.hasMore);
-            let nextCursor = hasMore && raw && raw.nextCursor ? String(raw.nextCursor) : null;
-            if (nextCursor && activePageNum >= ACTIVE_TICKET_PAGE_MAX) {
-                console.warn(
-                    `[tickets] active ticket load hit safety cap of ${ACTIVE_TICKET_PAGE_MAX} pages; stopping with ${accumulatedActive.length} tickets.`
-                );
-                nextCursor = null;
-            }
-            if (typeof options.onBootProgress === 'function') {
-                try {
-                    options.onBootProgress({
-                        loadedCount: accumulatedActive.length,
-                        pageNum: activePageNum,
-                        hasMore: !!nextCursor,
-                    });
-                } catch (bootProgErr) {
-                    console.warn('[tickets] onBootProgress:', bootProgErr);
+        if (
+            !window.ORG_TICKETS.length &&
+            window.offlineTickets &&
+            typeof window.offlineTickets.loadTicketsOrgFromIdb === 'function'
+        ) {
+            try {
+                const idbEntry = await window.offlineTickets.loadTicketsOrgFromIdb(orgId);
+                if (idbEntry && Array.isArray(idbEntry.tickets) && idbEntry.tickets.length) {
+                    window.ORG_TICKETS.push.apply(window.ORG_TICKETS, idbEntry.tickets);
+                    ctxUsernames = Array.isArray(idbEntry.hubUsernames) ? idbEntry.hubUsernames : ctxUsernames;
                 }
+            } catch (idbLoadErr) {
+                console.warn('[tickets] device ticket store:', idbLoadErr.message || idbLoadErr);
             }
-            activeCursor = nextCursor;
-        } while (activeCursor);
-
-        if (typeof options.onBootProgress === 'function' && activePageNum === 0) {
+        }
+        if (typeof ensureTicketStatusForMap === 'function') {
+            window.ORG_TICKETS.forEach((t) => ensureTicketStatusForMap(t));
+        }
+        if (typeof setTicketListProgressiveLoadedCount === 'function') {
+            setTicketListProgressiveLoadedCount(window.ORG_TICKETS.length);
+        }
+        if (typeof options.onBootProgress === 'function') {
             try {
                 options.onBootProgress({
-                    loadedCount: accumulatedActive.length,
-                    pageNum: 0,
+                    loadedCount: window.ORG_TICKETS.length,
+                    pageNum: 1,
                     hasMore: false,
                 });
             } catch (bootProgErr) {
                 console.warn('[tickets] onBootProgress:', bootProgErr);
             }
         }
+        window.TICKETS_EXPIRED_DB_COUNT = (window.ORG_TICKETS || []).filter(function (t) {
+            if (!t) return false;
+            const st = String(t.computedWorkflowStatus || t.status || '').toUpperCase();
+            return st === 'EXPIRED';
+        }).length;
 
         if (window.ORG_TICKETS && typeof ensureTicketStatusForMap === 'function') {
             window.ORG_TICKETS.forEach((t) => ensureTicketStatusForMap(t));
         }
 
-        // Hub counts after the list GET — avoids starving /tickets under Cloudflare rate limits (browser shows CORS).
-        if (orgId) {
-            try {
-                const [ctx, exp, cancelled] = await Promise.all([
-                    window.authModule.apiRequest(
-                        `${window.authModule.API_BASE}/tickets/lodged-by-context?organizationId=${orgId}`
-                    ),
-                    window.authModule.apiRequest(
-                        `${window.authModule.API_BASE}/tickets/expired-count?organizationId=${orgId}`
-                    ),
-                    window.authModule.apiRequest(
-                        `${window.authModule.API_BASE}/tickets/cancelled-count?organizationId=${orgId}`
-                    ),
-                ]);
-                ctxUsernames = ctx && Array.isArray(ctx.orgUsernames) ? ctx.orgUsernames : [];
-                window.TICKETS_EXPIRED_DB_COUNT =
-                    exp && typeof exp.expiredCount === 'number' && Number.isFinite(exp.expiredCount)
-                        ? exp.expiredCount
-                        : null;
-                window.TICKETS_CANCELLED_DB_COUNT =
-                    cancelled &&
-                    typeof cancelled.cancelledCount === 'number' &&
-                    Number.isFinite(cancelled.cancelledCount)
-                        ? cancelled.cancelledCount
-                        : null;
-            } catch (ctxErr) {
-                console.warn('lodged-by-context / expired-count / cancelled-count:', ctxErr);
-            }
-        }
         window.TICKET_HUB_ORG_USERNAMES = ctxUsernames;
 
         const pinnedImports = options.preserveImportedTickets;

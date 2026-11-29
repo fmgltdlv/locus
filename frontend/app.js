@@ -34,7 +34,15 @@ document.addEventListener('DOMContentLoaded', async function() {
         await window.__pwaBootReady;
     }
 
-    // Check authentication first
+    if (window.authModule && typeof window.authModule.ensureSession === 'function') {
+        try {
+            await window.authModule.ensureSession();
+        } catch (_e) {
+            /* unauthorized handled below */
+        }
+    }
+
+    // Check authentication first (Access session or local stub — no Locus user row)
     if (!window.authModule || !window.authModule.isAuthenticated()) {
         if (window.pwaBootOverlay && typeof window.pwaBootOverlay.releaseAppDataBoot === 'function') {
             window.pwaBootOverlay.releaseAppDataBoot();

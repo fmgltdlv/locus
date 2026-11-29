@@ -25,8 +25,36 @@ export type SqliteLike = {
 
 const als = new AsyncLocalStorage<SqliteLike>();
 
-export function runWithDb<T>(db: D1Database, fn: () => T): T {
-  const adapter = createSqliteAdapter(db);
+/** No-op sqlite adapter when D1 is not bound (KV / nGen-only Worker). */
+export function createNullSqliteAdapter(): SqliteLike {
+  return {
+    run(_sql, params, cb) {
+      const callback =
+        typeof params === "function"
+          ? (params as (err: Error | null, ctx?: { changes: number; lastID: number }) => void)
+          : (cb as (err: Error | null, ctx?: { changes: number; lastID: number }) => void);
+      const ctx = { changes: 0, lastID: 0 };
+      (callback as (this: typeof ctx, err: Error | null) => void).call(ctx, null);
+    },
+    get(_sql, params, cb) {
+      const callback =
+        typeof params === "function"
+          ? (params as (err: Error | null, row?: Record<string, unknown>) => void)
+          : (cb as (err: Error | null, row?: Record<string, unknown>) => void);
+      callback(null, undefined);
+    },
+    all(_sql, params, cb) {
+      const callback =
+        typeof params === "function"
+          ? (params as (err: Error | null, rows?: Record<string, unknown>[]) => void)
+          : (cb as (err: Error | null, rows?: Record<string, unknown>[]) => void);
+      callback(null, []);
+    },
+  };
+}
+
+export function runWithDb<T>(db: D1Database | null | undefined, fn: () => T): T {
+  const adapter = db ? createSqliteAdapter(db) : createNullSqliteAdapter();
   return als.run(adapter, fn);
 }
 

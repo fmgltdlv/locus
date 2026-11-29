@@ -93,9 +93,9 @@ window.COLOR_OPTIONS = COLOR_OPTIONS;
 window.API_BASE_URL = API_BASE_URL;
 window.API_BASE = API_BASE;
 
-/** Core branch: set `window.CORE_PRODUCT = true` in config-override.js only. */
+/** Single-tenant Ticket Hub + map (no org/user database). */
 if (typeof window.CORE_PRODUCT === 'undefined') {
-    window.CORE_PRODUCT = false;
+    window.CORE_PRODUCT = true;
 }
 function isCoreProduct() {
     return window.CORE_PRODUCT === true;

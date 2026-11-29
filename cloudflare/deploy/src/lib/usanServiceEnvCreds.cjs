@@ -1,10 +1,6 @@
 /**
- * USAN **service** credentials read from Worker env (USAN_SERVICE_* / aliases).
- * Production Worker nGen flows use org master accounts only (`pacPollNgenCredentials.cjs`);
- * these env vars apply only when that module allows global creds (dev/test `APP_ENV`).
- *
- * Admin → USAN webhook rows store `pacweb_username` **only for matching incoming data to an organization**;
- * they are **not** used to log into PAC or nGen.
+ * USAN **service** credentials from Worker env (`USAN_SERVICE_*` / `NGEN_*` / `USAN_*` aliases).
+ * These are the only nGen login used by poll, detail, and renew.
  */
 
 function getUsanServiceCredentialsFromEnv() {
@@ -19,7 +15,6 @@ function getUsanServiceCredentialsFromEnv() {
     return { user, pass };
 }
 
-/** True when both username and password are non-empty (PAC + nGen pulls may run). */
 function hasUsanServiceCredentialsInEnv() {
     const { user, pass } = getUsanServiceCredentialsFromEnv();
     return Boolean(user && pass);

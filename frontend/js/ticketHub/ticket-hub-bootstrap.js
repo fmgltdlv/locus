@@ -591,18 +591,10 @@
                 window.ticketsModule.usanPollResultTouchedTickets &&
                 window.ticketsModule.usanPollResultTouchedTickets(data);
             if (pollTouched) {
-                const hubOrgNum = orgId != null && orgId !== '' ? Number(orgId) : NaN;
-                const pinnedImports = Array.isArray(data && data.imported)
-                    ? data.imported.filter(function (t) {
-                          if (!t) return false;
-                          if (t.organizationId == null || t.organizationId === '') return true;
-                          if (!Number.isFinite(hubOrgNum)) return true;
-                          return Number(t.organizationId) === hubOrgNum;
-                      })
-                    : [];
-                await refreshTicketHubFromServer(
-                    pinnedImports.length > 0 ? { preserveImportedTickets: pinnedImports } : undefined
-                );
+                if (window.ticketsModule && typeof window.ticketsModule.applyUsanPollTicketsToDevice === 'function') {
+                    await window.ticketsModule.applyUsanPollTicketsToDevice(orgId, data);
+                }
+                await refreshTicketHubFromServer({ forceRefresh: false });
             } else {
                 refreshTicketHubWindow();
                 if (window.renderTickets) window.renderTickets();
@@ -687,6 +679,7 @@
                 method: 'POST',
                 body: JSON.stringify({
                     ticketNumber: String(ticket.ticketNumber).trim(),
+                    ticket,
                     refreshMode: 'lite',
                     ...(forceRefresh ? { forceRefresh: true } : {}),
                     ...(popupOpen ? { popupOpen: true } : {}),

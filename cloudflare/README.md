@@ -1,6 +1,6 @@
 # Cloudflare
 
-- **Worker (API):** [`deploy/`](deploy/) — Hono, D1, R2, optional KV. D1 schema: **`deploy/migrations/*.sql`** only (not `cloudflare/migrations/`). Run **`npm install`**, **`npm run d1:migrate:local`**, then **`npm run dev`** (see [`deploy/README.md`](deploy/README.md)).
+- **Worker (API):** [`deploy/`](deploy/) — Hono, KV, optional R2. nGen login is `USAN_SERVICE_*` secrets (no D1). Run **`npm install`**, then **`npm run dev`** (see [`deploy/README.md`](deploy/README.md)).
 - **Pages helper:** [`frontend-pages/`](frontend-pages/) — optional Wrangler Pages project for deploying `../frontend/`.
 - **Bundle readme template:** [`bundle/README.md`](bundle/README.md) — copied into the release zip by `../scripts/build-cloudflare-bundle.ps1`.
 

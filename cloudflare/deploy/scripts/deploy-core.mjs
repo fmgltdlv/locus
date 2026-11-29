@@ -35,13 +35,4 @@ run("npm run build:core", FRONTEND_DIR);
 // Pages `_redirects` 200 rewrites are rejected by Workers static assets (infinite-loop check).
 rmSync(join(FRONTEND_DIR, "dist", "_redirects"), { force: true });
 const wranglerConfig = wranglerConfigFlag();
-run(`npx wrangler d1 migrations apply DB --remote --env core ${wranglerConfig}`);
 run(`npx wrangler deploy --env core ${wranglerConfig}`);
-try {
-  run("node scripts/post-deploy-credential-repack.mjs", DEPLOY_DIR, { WRANGLER_ENV: "core" });
-} catch (err) {
-  console.warn(
-    "[deploy-core] credential repack skipped or failed (DNS/workers.dev may not be ready yet).",
-    err instanceof Error ? err.message : err
-  );
-}

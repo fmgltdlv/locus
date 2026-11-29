@@ -1,11 +1,8 @@
 import bcrypt from "bcryptjs";
-import { SignJWT, jwtVerify, type JWTPayload } from "jose";
+import { SignJWT, jwtVerify, createRemoteJWKSet, type JWTPayload } from "jose";
 import type { Context, Next } from "hono";
-import { getDatabase } from "./database.js";
 // @ts-ignore — CJS module; wrangler bundles it
-import { allRows, getRow, runDb } from "./lib/db.cjs";
-import { normalizeLoginIdentifier } from "./lib/loginRateLimit.js";
-import { normalizeGlobalRole, normalizeOrgRole } from "./lib/roles.js";
+import { runDb } from "./lib/db.cjs";
 import type { AuthUser, Env } from "./types.js";
 
 const JWT_EXPIRY_DEFAULT = "7d";
@@ -24,6 +21,91 @@ export function resolveJwtExpiry(raw: string | undefined): string {
 
 export const ORG_REQUIRED_MESSAGE = "User must be associated with an organization";
 export const EMAIL_PASSWORD_REQUIRED_MESSAGE = "Email and password are required";
+
+/** Single implicit hub after D1 orgs were removed. */
+export const HUB_ORGANIZATION_ID = 1;
+
+const APP_ENVS_ALLOWING_STUB_SESSION = new Set(["development", "dev", "test", "local"]);
+
+export function appEnvAllowsStubSession(env: { APP_ENV?: string; ALLOW_STUB_SESSION?: string }): boolean {
+  if (String(env.ALLOW_STUB_SESSION || "").trim() === "1") return true;
+  const v = String(env.APP_ENV || "").trim().toLowerCase();
+  return APP_ENVS_ALLOWING_STUB_SESSION.has(v);
+}
+
+export function isLocalDevRequestUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname;
+    return h === "127.0.0.1" || h === "localhost" || h === "::1";
+  } catch {
+    return false;
+  }
+}
+
+function accessTeamHost(raw: string): string {
+  const t = String(raw || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+  if (!t) return "";
+  return t.includes(".") ? t : `${t}.cloudflareaccess.com`;
+}
+
+function emailFromAccessPayload(payload: Record<string, unknown> | JWTPayload | null): string | null {
+  if (!payload) return null;
+  for (const key of ["email", "mail", "preferred_username", "sub"]) {
+    const v = (payload as Record<string, unknown>)[key];
+    if (v != null && String(v).trim() !== "") return String(v).trim();
+  }
+  return null;
+}
+
+let accessJwksCache: { key: string; jwks: ReturnType<typeof createRemoteJWKSet> } | null = null;
+
+/**
+ * Cryptographically verify Cloudflare Access JWT (JWKS + issuer + audience).
+ * Returns null unless `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` are set and the signature is valid.
+ */
+export async function emailFromVerifiedCfAccessJwt(
+  header: string | undefined | null,
+  env: { CF_ACCESS_TEAM_DOMAIN?: string; CF_ACCESS_AUD?: string }
+): Promise<string | null> {
+  const token = String(header || "").trim();
+  const host = accessTeamHost(String(env.CF_ACCESS_TEAM_DOMAIN || ""));
+  const aud = String(env.CF_ACCESS_AUD || "").trim();
+  if (!token || !host || !aud) return null;
+  const cacheKey = `${host}|${aud}`;
+  try {
+    if (!accessJwksCache || accessJwksCache.key !== cacheKey) {
+      accessJwksCache = {
+        key: cacheKey,
+        jwks: createRemoteJWKSet(new URL(`https://${host}/cdn-cgi/access/certs`)),
+      };
+    }
+    const { payload } = await jwtVerify(token, accessJwksCache.jwks, {
+      issuer: `https://${host}`,
+      audience: aud,
+    });
+    return emailFromAccessPayload(payload as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+export function hubOperatorUser(email: string): AuthUser {
+  const e = String(email || "operator").trim() || "operator";
+  const username = e.includes("@") ? e.split("@")[0] : e;
+  return {
+    id: 1,
+    username: username || "operator",
+    email: e,
+    role: "operator",
+    organizationId: HUB_ORGANIZATION_ID,
+    adminOrganizationIds: [HUB_ORGANIZATION_ID],
+    organizationIds: [HUB_ORGANIZATION_ID],
+    fullName: null,
+  };
+}
 
 export const BCRYPT_PASSWORD_COST = 12;
 
@@ -179,10 +261,16 @@ export async function maybeRecordActivityLogin(
 }
 
 export async function authMiddleware(c: Context<{ Bindings: Env; Variables: { user: AuthUser } }>, next: Next) {
-  const token =
-    c.req.header("Authorization")?.replace(/^Bearer\s+/, "") ||
-    "";
+  const accessEmail = await emailFromVerifiedCfAccessJwt(
+    c.req.header("Cf-Access-Jwt-Assertion"),
+    c.env
+  );
+  if (accessEmail) {
+    c.set("user", hubOperatorUser(accessEmail));
+    return await next();
+  }
 
+  const token = c.req.header("Authorization")?.replace(/^Bearer\s+/, "") || "";
   if (!token) {
     return c.json({ error: "Authentication required" }, 401);
   }
@@ -193,60 +281,12 @@ export async function authMiddleware(c: Context<{ Bindings: Env; Variables: { us
   }
 
   const decoded = await verifyToken(token, secret);
-  if (!decoded || decoded.id == null) {
+  if (!decoded) {
     return c.json({ error: "Invalid or expired token" }, 401);
   }
 
-  const db = getDatabase();
-  const row = await getRow(db, "SELECT role, session_version, last_login FROM users WHERE id = ?", [decoded.id]);
-  if (!row) {
-    return c.json({ error: "Invalid or expired token" }, 401);
-  }
-  let role = normalizeGlobalRole(decoded.role ?? "operator");
-  if (row && row.role) role = normalizeGlobalRole(String(row.role));
-  const expectedSessionVersion = Number(row.session_version ?? 0);
-  const tokenSessionVersion = Number(decoded.sessionVersion ?? 0);
-  if (tokenSessionVersion !== expectedSessionVersion) {
-    return c.json({ error: "Invalid or expired token" }, 401);
-  }
-
-  try {
-    await maybeRecordActivityLogin(db, Number(decoded.id), clientIpFromHono(c), row.last_login);
-  } catch (err) {
-    console.error("maybeRecordActivityLogin:", err);
-  }
-
-  const base: AuthUser = {
-    id: Number(decoded.id),
-    username: String(decoded.username ?? ""),
-    email: String(decoded.email ?? ""),
-    role,
-    organizationId:
-      decoded.organizationId != null ? Number(decoded.organizationId) : undefined,
-    adminOrganizationIds: [],
-    organizationIds: [],
-  };
-
-  if (base.role === "dev") {
-    c.set("user", base);
-    return await next();
-  }
-
-  const uoRows = await allRows(
-    db,
-    "SELECT organization_id, role FROM user_organizations WHERE user_id = ?",
-    [base.id]
-  );
-  const adminOrganizationIds = uoRows
-    .filter((r: Record<string, unknown>) => r.role === "admin")
-    .map((r: Record<string, unknown>) => Number(r.organization_id));
-  const organizationIds = uoRows.map((r: Record<string, unknown>) => Number(r.organization_id));
-
-  c.set("user", {
-    ...base,
-    adminOrganizationIds,
-    organizationIds,
-  });
+  const email = String(decoded.email || decoded.username || "operator");
+  c.set("user", hubOperatorUser(email));
   return await next();
 }
 
@@ -297,39 +337,14 @@ export async function canViewOrganization(
   user: AuthUser,
   organizationId: number
 ): Promise<boolean> {
-  if (user.role === "dev" || canAccessOrganization(user, organizationId)) return true;
-  const db = getDatabase();
-  const row = (await getRow(
-    db,
-    "SELECT is_public_catalog FROM organizations WHERE id = ?",
-    [organizationId]
-  )) as { is_public_catalog?: number } | null;
-  if (!row || !row.is_public_catalog) return false;
-  const elig = await getRow(
-    db,
-    `SELECT 1 AS ok FROM user_organizations uo
-     INNER JOIN organizations o ON o.id = uo.organization_id
-     WHERE uo.user_id = ? AND o.share_to_public = 1
-     LIMIT 1`,
-    [user.id]
-  );
-  return !!elig;
+  return canAccessOrganization(user, organizationId);
 }
 
 export async function canUseDevTicketHub(
-  user: AuthUser,
-  organizationId: number
+  _user: AuthUser,
+  _organizationId: number
 ): Promise<boolean> {
-  if (!user || user.role !== "dev") return false;
-  const oid = Number(organizationId);
-  if (Number.isNaN(oid)) return false;
-  const db = getDatabase();
-  const row = (await getRow(
-    db,
-    "SELECT is_dev_ticket_hub FROM organizations WHERE id = ?",
-    [oid]
-  )) as { is_dev_ticket_hub?: number } | null;
-  return !!(row && Number(row.is_dev_ticket_hub) === 1);
+  return false;
 }
 
 export function authorize(...allowedRoles: string[]) {
@@ -367,122 +382,12 @@ export async function requireOrganizationMiddleware(
 }
 
 export async function login(
-  emailOrUsername: string,
-  password: string,
-  ipAddress: string | undefined,
-  userAgent: string | undefined,
-  secret: string,
-  jwtExpiryRaw?: string
-): Promise<{
-  token: string;
-  user: {
-    id: number;
-    username: string;
-    email: string;
-    role: string;
-    organizationId: number | null;
-    defaultOrganizationId: number | null;
-    organizationIds: number[];
-    adminOrganizationIds: number[];
-    organizationMemberships: { organizationId: number; role: string }[];
-    fullName: string | null;
-    phone: string | null;
-    preferredLanguage: string;
-  };
-}> {
-  const identifier = normalizeLoginIdentifier(emailOrUsername);
-  if (!identifier) {
-    throw new Error("Invalid credentials");
-  }
-  const db = getDatabase();
-  const user = await getRow(
-    db,
-    "SELECT * FROM users WHERE LOWER(TRIM(email)) = ? OR LOWER(TRIM(username)) = ?",
-    [identifier, identifier]
-  );
-  if (!user || !user.password_hash) {
-    throw new Error("Invalid credentials");
-  }
-  if (!verifyPassword(password, String(user.password_hash))) {
-    throw new Error("Invalid credentials");
-  }
-
-  if (passwordHashNeedsRehash(String(user.password_hash))) {
-    await new Promise<void>((resolve, reject) => {
-      db.run(
-        "UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-        [hashPassword(password), user.id],
-        (err) => (err ? reject(err) : resolve())
-      );
-    });
-  }
-
-  await new Promise<void>((resolve, reject) => {
-    db.run("UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?", [user.id], (err) =>
-      err ? reject(err) : resolve()
-    );
-  });
-  await new Promise<void>((resolve, reject) => {
-    db.run(
-      "INSERT INTO login_history (user_id, ip_address) VALUES (?, ?)",
-      [user.id, ipAddress ?? null],
-      (err) => (err ? reject(err) : resolve())
-    );
-  });
-
-  const userOrgs = await allRows(
-    db,
-    "SELECT organization_id, role FROM user_organizations WHERE user_id = ?",
-    [user.id]
-  );
-  const organizationIds = userOrgs.map((uo: Record<string, unknown>) => Number(uo.organization_id));
-  const adminOrganizationIds = userOrgs
-    .filter((uo: Record<string, unknown>) => uo.role === "admin")
-    .map((uo: Record<string, unknown>) => Number(uo.organization_id));
-  const organizationMemberships = userOrgs.map((uo: Record<string, unknown>) => ({
-    organizationId: Number(uo.organization_id),
-    role: normalizeOrgRole(uo.role != null ? String(uo.role) : "operator"),
-  }));
-  const defaultOrgId =
-    user.default_organization_id != null
-      ? Number(user.default_organization_id)
-      : user.organization_id != null
-        ? Number(user.organization_id)
-        : organizationIds.length > 0
-          ? organizationIds[0]
-          : null;
-
-  const jwtExpiry = resolveJwtExpiry(jwtExpiryRaw);
-  const token = await generateToken(
-    {
-      id: Number(user.id),
-      username: String(user.username),
-      email: String(user.email),
-      role: String(user.role),
-      default_organization_id: user.default_organization_id != null ? Number(user.default_organization_id) : null,
-      organization_id: user.organization_id != null ? Number(user.organization_id) : null,
-      session_version: user.session_version != null ? Number(user.session_version) : 0,
-    },
-    secret,
-    jwtExpiry
-  );
-
-  return {
-    token,
-    user: {
-      id: Number(user.id),
-      username: String(user.username),
-      email: String(user.email),
-      role: String(user.role),
-      organizationId: defaultOrgId,
-      defaultOrganizationId:
-        user.default_organization_id != null ? Number(user.default_organization_id) : null,
-      organizationIds,
-      adminOrganizationIds,
-      organizationMemberships,
-      fullName: user.full_name != null ? String(user.full_name) : null,
-      phone: user.phone != null ? String(user.phone) : null,
-      preferredLanguage: user.preferred_language === "es" ? "es" : "en",
-    },
-  };
+  _emailOrUsername: string,
+  _password: string,
+  _ipAddress: string | undefined,
+  _userAgent: string | undefined,
+  _secret: string,
+  _jwtExpiryRaw?: string
+): Promise<never> {
+  throw new Error("Password login is disabled; use Cloudflare Access or GET /api/auth/session");
 }

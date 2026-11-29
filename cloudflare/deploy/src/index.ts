@@ -4,19 +4,9 @@ import { getDatabase, runWithDb } from "./database.js";
 import { runWithWorkerContext } from "./envContext.js";
 import { tickets, runScheduledUsanFullSync } from "./routes/tickets.js";
 import { authRoutes } from "./routes/authRoutes.js";
-import { organizations } from "./routes/organizations.js";
-import { users } from "./routes/users.js";
-import { userOrganizations } from "./routes/userOrganizations.js";
 import { publicRoutes } from "./routes/public.js";
-import { projectShareRoutes } from "./routes/projectShare.js";
-import { serviceRequests } from "./routes/serviceRequests.js";
-import { feed } from "./routes/feed.js";
 import { geocoding } from "./routes/geocoding.js";
-import { pacwebAccounts } from "./routes/pacwebAccounts.js";
-import { credentialRepack } from "./routes/credentialRepack.js";
-import { adminInbox } from "./routes/adminInbox.js";
 import { clientErrors } from "./routes/clientErrors.js";
-import { data } from "./routes/data.js";
 import type { Env } from "./types.js";
 import { SubmitJobWorkflow } from "./workflows/submitJobWorkflow.js";
 
@@ -26,13 +16,11 @@ import {
   resolveTicketDetailCoopLockMs,
   resolveEnableTicketRenewal,
 } from "./lib/cooperativeLockMs.js";
-import { readAppUiFlags } from "./routes/appSettingsAdmin.js";
 import {
   accessControlAllowOrigin,
   BUILTIN_CORS_ORIGINS,
   effectiveCorsOrigins,
   isLocalDevBrowserOrigin,
-  isProductionAppEnv,
 } from "./corsAllowOrigin.js";
 import { honoAppErrorResponse } from "./lib/appErrors.cjs";
 
@@ -97,12 +85,8 @@ app.use("*", async (c, next) => {
 });
 
 app.use("*", async (c, next) => {
-  if (!c.env.DB) {
-    allowOriginForRequest(c);
-    return c.json({ error: "Database binding (DB) is not configured" }, 500);
-  }
   if (!c.env.APP_KV) {
-    console.warn("[worker] APP_KV not bound; app_kv, UI prefs, operator directory use D1 / degraded paths where implemented");
+    console.warn("[worker] APP_KV not bound; Ticket Hub list cache and poll locks will not persist");
   }
   return runWithWorkerContext(c.env, () => runWithDb(c.env.DB, () => next()));
 });
@@ -126,50 +110,21 @@ app.get("/health", (c) => c.json({ ok: true, service: "locus-worker" }));
 
 /** Non-secret UI tuning for ticket refresh lock and feature flags. */
 app.get("/api/public-config", async (c) => {
-  const envTicketActions = resolveEnableTicketRenewal(c.env);
-  let enableTicketRenewal = envTicketActions;
-  let hideSiteDocumentation = false;
-  let enableGuidedTour = false;
-  let signupsClosed = false;
-  try {
-    const flags = await readAppUiFlags(getDatabase(), envTicketActions);
-    enableTicketRenewal = flags.enableTicketActions;
-    hideSiteDocumentation = flags.hideSiteDocumentation;
-    enableGuidedTour = flags.enableGuidedTour;
-    signupsClosed = flags.closeSignups;
-  } catch (e) {
-    console.warn("[public-config] app settings:", e);
-  }
   return c.json({
     cooperativeLockMs: resolveCooperativeLockMs(c.env),
     ticketDetailCoopLockMs: resolveTicketDetailCoopLockMs(c.env),
-    enableTicketRenewal,
-    hideSiteDocumentation,
-    enableGuidedTour,
-    signupsClosed,
+    enableTicketRenewal: resolveEnableTicketRenewal(c.env),
+    hideSiteDocumentation: true,
+    enableGuidedTour: false,
+    signupsClosed: true,
   });
 });
 
 app.route("/api/auth", authRoutes);
-app.route("/api/organizations", organizations);
-app.route("/api/organizations/:orgId/pacweb-accounts", pacwebAccounts);
-app.route("/api/organizations/:orgId/ngen-accounts", pacwebAccounts);
-app.route("/api/organizations/:orgId/source-accounts", pacwebAccounts);
-app.route("/api/users", users);
-app.route("/api/user-organizations", userOrganizations);
-app.route("/api/public/project-share", projectShareRoutes);
 app.route("/api/public", publicRoutes);
 app.route("/api/client-errors", clientErrors);
-app.route("/api/service-requests", serviceRequests);
-app.route("/api/feed", feed);
 app.route("/api/geocoding", geocoding);
-app.route("/api/data", data);
 app.route("/api/tickets", tickets);
-
-app.route("/api/admin", adminInbox);
-
-/** Credential ciphertext bulk repack (protected by NGEN_CREDENTIAL_REPACK_SECRET). */
-app.route("/api/internal", credentialRepack);
 
 function isWorkerApiPath(pathname: string): boolean {
   return pathname === "/health" || pathname === "/api" || pathname.startsWith("/api/");
@@ -205,7 +160,7 @@ export default {
       (async () => {
         try {
           if (!env.APP_KV) {
-            console.warn("[scheduled] APP_KV not bound; nGen list poll coordination keys use D1 fallback");
+            console.warn("[scheduled] APP_KV not bound; nGen list poll coordination keys will not persist");
           }
           await runWithWorkerContext(env, () =>
             runWithDb(env.DB, async () => {
