@@ -189,7 +189,7 @@ function clearAuthStateAndRedirect() {
     if (window.mobilePinchZoomGuard && typeof window.mobilePinchZoomGuard.off === 'function') {
         window.mobilePinchZoomGuard.off();
     }
-    window.location.href = 'login.html';
+    window.location.href = 'index.html';
 }
 
 // Logout

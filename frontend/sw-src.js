@@ -18,7 +18,6 @@ registerRoute(
             /^\/api\//,
             /^\/im\//,
             /^\/admin\.html$/,
-            /^\/login\.html$/,
             /^\/forgot-password\.html$/,
             /^\/reset-password\.html$/,
             /^\/signup\.html$/,

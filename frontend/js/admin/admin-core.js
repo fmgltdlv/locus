@@ -2,7 +2,7 @@
 // Check if user has admin access (dev or admin role)
 async function checkAdminAccess() {
     if (!window.authModule || !window.authModule.isAuthenticated()) {
-        window.location.href = 'login.html';
+        window.location.href = 'index.html';
         return false;
     }
 

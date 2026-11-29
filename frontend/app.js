@@ -47,7 +47,11 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (window.pwaBootOverlay && typeof window.pwaBootOverlay.releaseAppDataBoot === 'function') {
             window.pwaBootOverlay.releaseAppDataBoot();
         }
-        window.location.href = 'login.html';
+        const gate = document.getElementById('accessRequiredOverlay');
+        if (gate) {
+            gate.hidden = false;
+            gate.removeAttribute('hidden');
+        }
         return;
     }
 
@@ -166,7 +170,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                 // Fallback
                 localStorage.removeItem('authToken');
                 localStorage.removeItem('currentUser');
-                window.location.href = 'login.html';
+                window.location.href = 'index.html';
             }
         };
         

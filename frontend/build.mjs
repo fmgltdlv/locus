@@ -250,7 +250,7 @@ const JS_BUNDLE_ADMIN = [
   'js/admin/admin-bootstrap.js',
 ];
 
-/** Local script order must match login.html / signup.html. */
+/** Local script order must match signup.html / password pages. */
 const JS_BUNDLE_LOGIN = [
   'js/config-override.js',
   'js/config.js',
@@ -417,7 +417,6 @@ function writeDistRoutes() {
         '/_headers',
         '/_redirects',
         '/index.html',
-        '/login.html',
         '/admin.html',
         '/forgot-password.html',
         '/reset-password.html',
@@ -475,9 +474,6 @@ function writeDistHeaders() {
     '  Cache-Control: public, max-age=0, must-revalidate',
     '',
     '/index.html',
-    '  Cache-Control: public, max-age=0, must-revalidate',
-    '',
-    '/login.html',
     '  Cache-Control: public, max-age=0, must-revalidate',
     '',
     '/forgot-password.html',
@@ -790,7 +786,7 @@ async function main() {
   const htmlUrlMap = expandUrlMapForHtml(urlMap);
 
   const coreBuild = isCoreFrontendBuild();
-  for (const name of ['index.html', 'admin.html', 'login.html', 'forgot-password.html', 'reset-password.html', 'share.html', 'signup.html', 'privacy-policy.html', 'loading-indicators.html']) {
+  for (const name of ['index.html', 'admin.html', 'forgot-password.html', 'reset-password.html', 'share.html', 'signup.html', 'privacy-policy.html', 'loading-indicators.html']) {
     const raw = await readFile(join(SRC, name), 'utf8');
     const withCoreFavicon = coreBuild
       ? raw.replace(/(href=["'](?:\/)?assets\/)logo-mark\.svg(["'])/g, '$1logo-mark-core.svg$2')
@@ -869,7 +865,6 @@ async function main() {
       'manifest.webmanifest',
       'index.html',
       'admin.html',
-      'login.html',
       'forgot-password.html',
       'reset-password.html',
       'signup.html',

@@ -17,3 +17,32 @@ body {
     padding: 0;
 }
 
+#accessRequiredOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: var(--app-bg-page, #0b0d10);
+    color: var(--app-text-primary, #e8eaed);
+    text-align: center;
+}
+
+#accessRequiredOverlay[hidden] {
+    display: none !important;
+}
+
+#accessRequiredOverlay .access-required-panel h1 {
+    font-size: 1.35rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+}
+
+#accessRequiredOverlay .access-required-panel p {
+    max-width: 28rem;
+    line-height: 1.5;
+    opacity: 0.9;
+}
+

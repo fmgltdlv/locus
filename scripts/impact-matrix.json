@@ -848,7 +848,6 @@
         "frontend/js/ticketHub/ticket-hub-table-window.js",
         "frontend/js/guidedTour.js",
         "frontend/js/signup.js",
-        "frontend/login.html",
         "frontend/signup.html"
       ],
       "siblings": [
