@@ -43,6 +43,8 @@ run_worker_first = true
 [env.core.vars]
 APP_ENV = "core"
 JWT_EXPIRY = "7d"
+AUTH_UPSTREAM_URL = ""
+AUTH_UPSTREAM_LOGIN_PATH = "/api/auth/login"
 PASSWORD_RESET_ORIGIN = "https://core.ayowerks.com"
 CORS_ORIGINS = "https://core.ayowerks.com,https://corebe.ayowerks.com"
 USAN_POLL_NGEN_THROTTLE_MS = "10"

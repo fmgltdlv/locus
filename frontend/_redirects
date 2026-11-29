@@ -2,5 +2,3 @@
 # First match wins — keep /share/* above any catch-all.
 /share/*  /share/index.html  200
 /share    /share/index.html  200
-/login.html  /index.html  301
-/login  /index.html  301

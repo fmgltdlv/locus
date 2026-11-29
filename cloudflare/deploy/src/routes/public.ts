@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { getDatabase } from "../database.js";
-import { authMiddleware } from "../auth.js";
+import { optionalAuthMiddleware } from "../auth.js";
 import { buildExpressReq, expressReqResMiddleware, jsonBodyMiddleware, ResShim } from "../expressCompat.js";
 import type { Env } from "../types.js";
 import {
@@ -20,7 +20,7 @@ import { getWorkflowAckCompliancePolicy, DEFAULT_EXPIRING_SOON_DAYS } from "../l
 
 const publicRoutes = new Hono<{ Bindings: Env; Variables: { user: unknown; jsonBody: unknown; expressRes: ResShim } }>() as any;
 publicRoutes.use("*", jsonBodyMiddleware);
-publicRoutes.use("*", authMiddleware);
+publicRoutes.use("*", optionalAuthMiddleware);
 publicRoutes.use("*", expressReqResMiddleware);
 
 function publicAnnotationRowToClient(r) {

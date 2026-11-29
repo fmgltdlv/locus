@@ -4,6 +4,7 @@ import type { Context, Next } from "hono";
 // @ts-ignore — CJS module; wrangler bundles it
 import { runDb } from "./lib/db.cjs";
 import type { AuthUser, Env } from "./types.js";
+import { AUTH_SOURCE_UPSTREAM, isUpstreamAuthConfigured, normalizeHubRole } from "./lib/upstreamAuth.js";
 
 const JWT_EXPIRY_DEFAULT = "7d";
 
@@ -28,14 +29,14 @@ export const HUB_ORGANIZATION_ID = 1;
 /** Default Ticket Hub operator when no app Bearer JWT is present. */
 export const STUB_OPERATOR_EMAIL = "operator@localhost";
 
-export function hubOperatorUser(email: string): AuthUser {
+export function hubOperatorUser(email: string, role?: string): AuthUser {
   const e = String(email || "operator").trim() || "operator";
   const username = e.includes("@") ? e.split("@")[0] : e;
   return {
     id: 1,
     username: username || "operator",
     email: e,
-    role: "operator",
+    role: normalizeHubRole(role) || "operator",
     organizationId: HUB_ORGANIZATION_ID,
     adminOrganizationIds: [HUB_ORGANIZATION_ID],
     organizationIds: [HUB_ORGANIZATION_ID],
@@ -101,6 +102,7 @@ type JwtUserPayload = JWTPayload & {
   role?: string;
   organizationId?: number;
   sessionVersion?: number;
+  authSource?: string;
 };
 
 export async function generateToken(
@@ -112,6 +114,7 @@ export async function generateToken(
     default_organization_id?: number | null;
     organization_id?: number | null;
     session_version?: number | null;
+    authSource?: string;
   },
   secret: string,
   jwtExpiry: string = JWT_EXPIRY_DEFAULT
@@ -129,6 +132,7 @@ export async function generateToken(
     role: user.role,
     organizationId: orgId,
     sessionVersion: Number(user.session_version ?? 0),
+    ...(user.authSource ? { authSource: user.authSource } : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -196,16 +200,41 @@ export async function maybeRecordActivityLogin(
   return true;
 }
 
+export { isUpstreamAuthConfigured };
+
+async function userFromBearer(env: Env, token: string): Promise<AuthUser | null> {
+  const secret = String(env.JWT_SECRET || "").trim();
+  if (!token || !secret) return null;
+  const decoded = await verifyToken(token, secret);
+  if (!decoded) return null;
+  if (isUpstreamAuthConfigured(env) && decoded.authSource !== AUTH_SOURCE_UPSTREAM) {
+    return null;
+  }
+  const email = String(decoded.email || decoded.username || "");
+  if (!email) return null;
+  return hubOperatorUser(email, decoded.role);
+}
+
+/** Attach JWT user when present; never 401. Used by public share routes. */
+export async function optionalAuthMiddleware(
+  c: Context<{ Bindings: Env; Variables: { user: AuthUser } }>,
+  next: Next
+) {
+  const token = c.req.header("Authorization")?.replace(/^Bearer\s+/, "") || "";
+  const user = await userFromBearer(c.env, token);
+  c.set("user", user || hubOperatorUser(STUB_OPERATOR_EMAIL));
+  return await next();
+}
+
 export async function authMiddleware(c: Context<{ Bindings: Env; Variables: { user: AuthUser } }>, next: Next) {
   const token = c.req.header("Authorization")?.replace(/^Bearer\s+/, "") || "";
-  const secret = String(c.env.JWT_SECRET || "").trim();
-  if (token && secret) {
-    const decoded = await verifyToken(token, secret);
-    if (decoded) {
-      const email = String(decoded.email || decoded.username || STUB_OPERATOR_EMAIL);
-      c.set("user", hubOperatorUser(email));
-      return await next();
-    }
+  const user = await userFromBearer(c.env, token);
+  if (user) {
+    c.set("user", user);
+    return await next();
+  }
+  if (isUpstreamAuthConfigured(c.env)) {
+    return c.json({ error: "Authentication required" }, 401);
   }
   c.set("user", hubOperatorUser(STUB_OPERATOR_EMAIL));
   return await next();

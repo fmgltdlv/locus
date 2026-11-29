@@ -24,6 +24,15 @@ export type Env = {
   /** Cloudflare Email Routing outbound binding (see [[send_email]] in wrangler.toml). */
   SEND_EMAIL?: SendEmailBinding;
   JWT_SECRET: string;
+  /**
+   * Other Cloudflare Worker that owns user passwords. Prefer this same-account
+   * service binding over AUTH_UPSTREAM_URL when both apps are on this account.
+   */
+  AUTH_UPSTREAM?: Fetcher;
+  /** Public origin of the other app, e.g. https://app.example.com (no trailing slash). */
+  AUTH_UPSTREAM_URL?: string;
+  /** Login path on the other app. Default `/api/auth/login`. */
+  AUTH_UPSTREAM_LOGIN_PATH?: string;
   PASSWORD_RESET_SECRET?: string;
   PASSWORD_RESET_ORIGIN?: string;
   /** User-facing support address in API error copy and SECURITY.md. */

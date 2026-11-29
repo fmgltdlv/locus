@@ -419,6 +419,7 @@ function writeDistRoutes() {
         '/index.html',
         '/admin.html',
         '/forgot-password.html',
+        '/login.html',
         '/reset-password.html',
         '/signup.html',
         '/privacy-policy.html',
@@ -477,6 +478,9 @@ function writeDistHeaders() {
     '  Cache-Control: public, max-age=0, must-revalidate',
     '',
     '/forgot-password.html',
+    '  Cache-Control: public, max-age=0, must-revalidate',
+    '',
+    '/login.html',
     '  Cache-Control: public, max-age=0, must-revalidate',
     '',
     '/reset-password.html',
@@ -786,7 +790,7 @@ async function main() {
   const htmlUrlMap = expandUrlMapForHtml(urlMap);
 
   const coreBuild = isCoreFrontendBuild();
-  for (const name of ['index.html', 'admin.html', 'forgot-password.html', 'reset-password.html', 'share.html', 'signup.html', 'privacy-policy.html', 'loading-indicators.html']) {
+  for (const name of ['index.html', 'admin.html', 'forgot-password.html', 'login.html', 'reset-password.html', 'share.html', 'signup.html', 'privacy-policy.html', 'loading-indicators.html']) {
     const raw = await readFile(join(SRC, name), 'utf8');
     const withCoreFavicon = coreBuild
       ? raw.replace(/(href=["'](?:\/)?assets\/)logo-mark\.svg(["'])/g, '$1logo-mark-core.svg$2')
@@ -866,6 +870,7 @@ async function main() {
       'index.html',
       'admin.html',
       'forgot-password.html',
+      'login.html',
       'reset-password.html',
       'signup.html',
       'privacy-policy.html',

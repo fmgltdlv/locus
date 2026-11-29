@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#073047" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/assets/pwa/icon-192.png" />
+    <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml" />
+    <title data-auth-title-base="Sign in">Sign in — Locus</title>
+    <script src="js/config-override.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/app-themes.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="css/auth-page.css" />
+</head>
+<body class="auth-page auth-page--onecallaccess">
+    <script src="js/auth-branding.js"></script>
+    <div class="onecall-access">
+        <div class="onecall-access__bg" aria-hidden="true"></div>
+        <div class="onecall-panel">
+            <header class="onecall-panel__brand">
+                <div class="onecall-panel__brand-lines" aria-hidden="true"></div>
+                <div class="onecall-panel__logo-wrap">
+                    <img class="onecall-panel__logo" data-auth-brand="logo-img" src="assets/logo-mark.svg" width="40" height="40" alt="Locus" decoding="async" />
+                    <span class="onecall-panel__logo-word" data-auth-brand="logo-word">LOCUS</span>
+                </div>
+                <p class="onecall-panel__tagline" data-auth-brand="tagline" hidden></p>
+            </header>
+            <div class="onecall-panel__body">
+                <h1 class="onecall-panel__title">Sign in</h1>
+                <p class="login-help-text">Use the email and password from your existing account.</p>
+
+                <div class="error-message" id="messageBox"></div>
+
+                <form class="login-form" id="loginForm">
+                    <div class="onecall-field">
+                        <label class="form-label" for="email">Email</label>
+                        <input
+                            type="email"
+                            id="email"
+                            class="form-input"
+                            placeholder="Enter your email"
+                            required
+                            autocomplete="username"
+                            inputmode="email"
+                            autocapitalize="off"
+                            spellcheck="false"
+                        />
+                    </div>
+                    <div class="onecall-field">
+                        <label class="form-label" for="password">Password</label>
+                        <input
+                            type="password"
+                            id="password"
+                            class="form-input"
+                            placeholder="Enter your password"
+                            required
+                            autocomplete="current-password"
+                        />
+                    </div>
+                    <button type="submit" class="login-button" id="submitButton">
+                        Sign in
+                    </button>
+                </form>
+            </div>
+        </div>
+        <p class="onecall-powered">Powered by <strong data-auth-brand="powered-name">Locus</strong></p>
+    </div>
+
+    <script src="js/auth-onecall-ui.js"></script>
+    <script src="js/app-login.bundle.js"></script>
+    <script>
+        const form = document.getElementById('loginForm');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const submitButton = document.getElementById('submitButton');
+        const messageBox = document.getElementById('messageBox');
+
+        function showMessage(message) {
+            messageBox.textContent = message;
+            messageBox.classList.remove('success');
+            messageBox.classList.add('show');
+        }
+
+        (async function maybeSkipLogin() {
+            if (!window.authModule || !window.authModule.isAuthenticated()) return;
+            const ok = await window.authModule.ensureSession();
+            if (ok) window.location.replace('index.html');
+        })();
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (submitButton.disabled) return;
+            messageBox.classList.remove('show', 'success');
+
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+            if (!email || !password) {
+                showMessage('Enter your email and password.');
+                return;
+            }
+
+            submitButton.disabled = true;
+            submitButton.textContent = 'Signing in…';
+
+            const result = await window.authModule.login(email, password);
+            if (result.success) {
+                window.location.replace('index.html');
+                return;
+            }
+            showMessage(result.error || 'Unable to sign in.');
+            submitButton.disabled = false;
+            submitButton.textContent = 'Sign in';
+        });
+    </script>
+</body>
+</html>

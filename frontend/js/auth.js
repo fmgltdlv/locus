@@ -178,6 +178,10 @@ async function resetPassword(token, password) {
     }
 }
 
+function loginPageHref() {
+    return window.LOCUS_REQUIRE_LOGIN === true ? 'login.html' : 'index.html';
+}
+
 function clearAuthStateAndRedirect() {
     authToken = null;
     currentUser = null;
@@ -189,7 +193,7 @@ function clearAuthStateAndRedirect() {
     if (window.mobilePinchZoomGuard && typeof window.mobilePinchZoomGuard.off === 'function') {
         window.mobilePinchZoomGuard.off();
     }
-    window.location.href = 'index.html';
+    window.location.href = loginPageHref();
 }
 
 // Logout

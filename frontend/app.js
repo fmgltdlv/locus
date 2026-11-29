@@ -34,26 +34,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         await window.__pwaBootReady;
     }
 
-    if (window.authModule && typeof window.authModule.ensureSession === 'function') {
-        try {
-            await window.authModule.ensureSession();
-        } catch (_e) {
-            /* session mint retried below */
-        }
-        if (!window.authModule.isAuthenticated()) {
-            try {
-                await window.authModule.ensureSession();
-            } catch (_e) {
-                /* continue; APIs fall back to hub operator */
-            }
-        }
-    }
-
-    if (window.authModule && window.authModule.isAuthenticated() && window.pwaBootOverlay) {
-        window.pwaBootOverlay.retainForAppData();
-    }
-
-    // Public Worker tuning (cooperative lock ms for ticket refresh UI); non-blocking on failure
+    // Public Worker tuning (cooperative lock ms, requireLogin); non-blocking on failure
     if (typeof window.loadPublicWorkerConfig === 'function') {
         try {
             await window.loadPublicWorkerConfig();
@@ -63,6 +44,37 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (typeof window.refreshGuidedTourButton === 'function') {
             window.refreshGuidedTourButton();
         }
+    }
+
+    if (window.authModule && typeof window.authModule.ensureSession === 'function') {
+        if (window.LOCUS_REQUIRE_LOGIN === true) {
+            if (!window.authModule.isAuthenticated()) {
+                window.location.replace('login.html');
+                return;
+            }
+            const ok = await window.authModule.ensureSession();
+            if (!ok) {
+                window.authModule.logout();
+                return;
+            }
+        } else {
+            try {
+                await window.authModule.ensureSession();
+            } catch (_e) {
+                /* session mint retried below */
+            }
+            if (!window.authModule.isAuthenticated()) {
+                try {
+                    await window.authModule.ensureSession();
+                } catch (_e) {
+                    /* continue; APIs fall back to hub operator */
+                }
+            }
+        }
+    }
+
+    if (window.authModule && window.authModule.isAuthenticated() && window.pwaBootOverlay) {
+        window.pwaBootOverlay.retainForAppData();
     }
 
     // Refresh user from server so role (e.g. dev) is current

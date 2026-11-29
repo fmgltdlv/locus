@@ -8,6 +8,7 @@ import { publicRoutes } from "./routes/public.js";
 import { geocoding } from "./routes/geocoding.js";
 import { clientErrors } from "./routes/clientErrors.js";
 import type { Env } from "./types.js";
+import { isUpstreamAuthConfigured } from "./lib/upstreamAuth.js";
 import { SubmitJobWorkflow } from "./workflows/submitJobWorkflow.js";
 
 export { SubmitJobWorkflow };
@@ -117,6 +118,7 @@ app.get("/api/public-config", async (c) => {
     hideSiteDocumentation: true,
     enableGuidedTour: false,
     signupsClosed: true,
+    requireLogin: isUpstreamAuthConfigured(c.env),
   });
 });
 

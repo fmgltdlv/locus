@@ -115,7 +115,8 @@ if (typeof document !== 'undefined' && document.documentElement) {
  * Fetches GET /api/public-config (ticket detail lock ms, feature flags) and sets
  * `window.LOCUS_TICKET_DETAIL_COOP_LOCK_MS`, `window.LOCUS_ENABLE_TICKET_RENEWAL`,
  * `window.LOCUS_HIDE_SITE_DOCUMENTATION`,
- * `window.LOCUS_ENABLE_GUIDED_TOUR`, and `window.LOCUS_SIGNUPS_CLOSED`.
+ * `window.LOCUS_ENABLE_GUIDED_TOUR`, `window.LOCUS_SIGNUPS_CLOSED`,
+ * and `window.LOCUS_REQUIRE_LOGIN`.
  * Safe to call once per page load; failure keeps the in-script default.
  */
 async function loadPublicWorkerConfig() {
@@ -150,6 +151,7 @@ async function loadPublicWorkerConfig() {
         window.LOCUS_HIDE_SITE_DOCUMENTATION =
             window.CORE_PRODUCT === true || j.hideSiteDocumentation === true;
         window.LOCUS_SIGNUPS_CLOSED = j.signupsClosed === true;
+        window.LOCUS_REQUIRE_LOGIN = j.requireLogin === true;
         window.LOCUS_ENABLE_GUIDED_TOUR =
             window.LOCUS_ENABLE_GUIDED_TOUR === true || j.enableGuidedTour === true;
     } catch (_e) {

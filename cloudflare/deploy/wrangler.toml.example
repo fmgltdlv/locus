@@ -12,6 +12,11 @@ name = "submit-job"
 binding = "SUBMIT_JOB_WORKFLOW"
 class_name = "SubmitJobWorkflow"
 
+# Optional same-account auth Worker (use instead of AUTH_UPSTREAM_URL):
+# [[services]]
+# binding = "AUTH_UPSTREAM"
+# service = "your-other-worker-name"
+
 [observability]
 enabled = true
 head_sampling_rate = 1
@@ -35,6 +40,9 @@ APP_ENV = "production"
 SUPPORT_EMAIL = "support@example.com"
 TRANSACTIONAL_FROM_EMAIL = "noreply@your-domain.example"
 JWT_EXPIRY = "7d"
+# Other app that owns logins. Empty = open hub session (no login page).
+AUTH_UPSTREAM_URL = ""
+AUTH_UPSTREAM_LOGIN_PATH = "/api/auth/login"
 CORS_ORIGINS = "https://your-app.example.com"
 USAN_POLL_NGEN_THROTTLE_MS = "10"
 NGEN_USAN_LIST_FP_CACHE = "1"
@@ -72,6 +80,8 @@ APP_ENV = "staging"
 SUPPORT_EMAIL = "support@example.com"
 TRANSACTIONAL_FROM_EMAIL = "noreply@your-domain.example"
 JWT_EXPIRY = "7d"
+AUTH_UPSTREAM_URL = ""
+AUTH_UPSTREAM_LOGIN_PATH = "/api/auth/login"
 CORS_ORIGINS = "https://staging.your-domain.example"
 USAN_POLL_NGEN_THROTTLE_MS = "10"
 NGEN_USAN_LIST_FP_CACHE = "1"
@@ -124,6 +134,8 @@ APP_ENV = "core"
 SUPPORT_EMAIL = "support@example.com"
 TRANSACTIONAL_FROM_EMAIL = "noreply@your-domain.example"
 JWT_EXPIRY = "7d"
+AUTH_UPSTREAM_URL = ""
+AUTH_UPSTREAM_LOGIN_PATH = "/api/auth/login"
 CORS_ORIGINS = "https://core.your-domain.example,https://core-api.your-domain.example"
 USAN_POLL_NGEN_THROTTLE_MS = "10"
 NGEN_USAN_LIST_FP_CACHE = "1"
