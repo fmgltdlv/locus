@@ -46,6 +46,11 @@ document.addEventListener('DOMContentLoaded', async function() {
         }
     }
 
+    if (window.authModule && typeof window.authModule.hasExplicitLogout === 'function' && window.authModule.hasExplicitLogout()) {
+        window.location.replace('login.html');
+        return;
+    }
+
     if (window.authModule && typeof window.authModule.ensureSession === 'function') {
         if (window.LOCUS_REQUIRE_LOGIN === true) {
             if (!window.authModule.isAuthenticated()) {

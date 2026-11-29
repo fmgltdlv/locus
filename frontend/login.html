@@ -35,6 +35,7 @@
                 <p class="login-help-text">Use the email and password from your existing account.</p>
 
                 <div class="error-message" id="messageBox"></div>
+                <button type="button" class="login-button" id="continueWithoutLogin" hidden>Return to app</button>
 
                 <form class="login-form" id="loginForm">
                     <div class="onecall-field">
@@ -87,9 +88,40 @@
         }
 
         (async function maybeSkipLogin() {
-            if (!window.authModule || !window.authModule.isAuthenticated()) return;
-            const ok = await window.authModule.ensureSession();
-            if (ok) window.location.replace('index.html');
+            if (typeof window.loadPublicWorkerConfig === 'function') {
+                try {
+                    await window.loadPublicWorkerConfig();
+                } catch (_e) {
+                    /* keep form */
+                }
+            }
+            const explicitLogout =
+                window.authModule &&
+                typeof window.authModule.hasExplicitLogout === 'function' &&
+                window.authModule.hasExplicitLogout();
+            const continueBtn = document.getElementById('continueWithoutLogin');
+            if (continueBtn && window.LOCUS_REQUIRE_LOGIN !== true && explicitLogout) {
+                continueBtn.hidden = false;
+                continueBtn.addEventListener('click', async function () {
+                    if (window.authModule && typeof window.authModule.clearExplicitLogout === 'function') {
+                        window.authModule.clearExplicitLogout();
+                    }
+                    const ok = await window.authModule.ensureSession();
+                    if (ok) window.location.replace('index.html');
+                    else showMessage('Unable to start a session. Try signing in.');
+                });
+            }
+            if (explicitLogout) return;
+            if (!window.authModule) return;
+            if (window.authModule.isAuthenticated()) {
+                const ok = await window.authModule.ensureSession();
+                if (ok) window.location.replace('index.html');
+                return;
+            }
+            if (window.LOCUS_REQUIRE_LOGIN !== true) {
+                const ok = await window.authModule.ensureSession();
+                if (ok) window.location.replace('index.html');
+            }
         })();
 
         form.addEventListener('submit', async function (e) {

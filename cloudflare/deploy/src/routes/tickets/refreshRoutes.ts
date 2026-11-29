@@ -10,7 +10,7 @@ import { getNgenCredentialsForPoll } from '../../lib/pacPollNgenCredentials.cjs'
 import { withNgenAuthRetry as withNgenAuthRetryRaw, fetchEnquirySearch } from '../../lib/ngenClient.cjs';
 import { runDb, getRow } from '../../lib/db.cjs';
 import { getMembershipRole, isTechMembership } from '../../lib/orgMembership.cjs';
-import { fetchNgenMapPolygonGeoJSON } from '../../lib/ngenMapPolygon.cjs';
+import { fetchNgenMapPolygonGeoJSON, resolveNgenMapRequestNumber } from '../../lib/ngenMapPolygon.cjs';
 import { getTicketDetailCoopLockMs } from '../../lib/timeouts.cjs';
 import { markOrgUsanListFreshFromRevisionHunt, tryBeginTicketDetailRefreshForOrg, releaseTicketDetailRefreshForOrg } from '../../lib/appKv.js';
 import { getTicketPolygonCacheEntry, setTicketPolygonCacheEntry, invalidateOrgActiveTicketListCache } from '../../lib/ticketListCache.js';
@@ -420,7 +420,44 @@ export function registerTicketsRefreshRoutes(tickets: TicketsApp) {
               [orgId, ticketNumber, `${ticketBuilder.normalizeTicketBase(ticketNumber) || ticketNumber.split("-")[0]}-%`, ticketNumber]
           );
           if (!row) {
-              return res.status(404).json({ error: 'Ticket not found' });
+              const reqNum =
+                  pollHelpers.resolvePosrFetchRequestNumberFromTicketData({
+                      ticketNumber,
+                      ticketNumberFull: ticketNumber,
+                  }) || resolveNgenMapRequestNumber(ticketNumber);
+              let polygon = null;
+              let source = null;
+              let skipReason = reqNum ? 'map_no_polygon' : 'no_request_number';
+              if (reqNum) {
+                  try {
+                      polygon = await fetchNgenMapPolygonGeoJSON(reqNum, fetch);
+                      if (hasDisplayablePolygonValue(polygon)) {
+                          source = 'ngen_map';
+                      }
+                  } catch (mapErr) {
+                      skipReason = mapErr && mapErr.message ? mapErr.message : String(mapErr);
+                  }
+              }
+              if (!hasDisplayablePolygonValue(polygon)) {
+                  return res.json({
+                      ticket: { ticketNumber, polygon: null, polygonOnly: true },
+                      polygonBackfillSkipped: true,
+                      reason: skipReason,
+                      timings: { totalMs: Date.now() - startedAt },
+                  });
+              }
+              const bounds = polygonBoundsForIndexedColumns(polygon);
+              return res.json({
+                  ticket: {
+                      ticketNumber,
+                      polygon,
+                      polygonOnly: true,
+                      ...(bounds ? { bbox: bounds } : {}),
+                  },
+                  polygonBackfilled: true,
+                  source,
+                  timings: { totalMs: Date.now() - startedAt },
+              });
           }
 
           if (row.polygon_json) {
@@ -827,6 +864,22 @@ export function registerTicketsRefreshRoutes(tickets: TicketsApp) {
           }
 
           if (!d1Row) {
+              const fallbackTicket =
+                  ngenMergedOk && ngenResult && ngenResult.merged
+                      ? finalizeMergedTicketForClient(ngenResult.merged, row, refreshCompletedAt)
+                      : clientSnap;
+              if (fallbackTicket && typeof fallbackTicket === 'object') {
+                  timings.totalMs = Date.now() - refreshStartedAt;
+                  return res.json({
+                      ticket: fallbackTicket,
+                      refreshMode,
+                      timings,
+                      persistDeferred: true,
+                      notInServerStore: true,
+                      revisionFollowSkipped: refreshArtifacts.revisionFollowSkipped,
+                      revisionFollowSkipReason: refreshArtifacts.revisionFollowSkipReason,
+                  });
+              }
               return res.status(404).json({ error: 'Ticket not found' });
           }
 

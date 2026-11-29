@@ -673,7 +673,11 @@ async function hydrateTicketFromDbDetail(ticket, hydrateOpts) {
                 `tickets/db-detail?organizationId=${encodeURIComponent(orgId)}&ticketNumber=${encodeURIComponent(tn)}&include=providerHistory`
             );
             const updated = res && res.ticket;
-            if (!updated) return null;
+            if (!updated) {
+                const live = findLiveTicketInLocalCollections(ticket) || ticket;
+                if (live && typeof live === 'object') live.hasFullDetail = true;
+                return live || null;
+            }
             const previousTicket = findLiveTicketInLocalCollections(ticket) || ticket;
             const sessionOnly = opts.sessionOnly === true;
             const skipOrgInsert = sessionOnly || ticketShouldSkipActiveOrgInsert(updated);
@@ -708,6 +712,11 @@ async function hydrateTicketFromDbDetail(ticket, hydrateOpts) {
             return result;
         } catch (e) {
             console.warn('[tickets] db detail hydrate:', e.message || e);
+            if (e && Number(e.status) === 404) {
+                const live = findLiveTicketInLocalCollections(ticket) || ticket;
+                if (live && typeof live === 'object') live.hasFullDetail = true;
+                return live || null;
+            }
             return null;
         } finally {
             dbDetailHydratePromises.delete(cacheKey);

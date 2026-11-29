@@ -1,6 +1,6 @@
 // Ticket detail routes — split from detailRoutes.ts (Phase 2)
 import { getDatabase } from '../../database.js';
-import { canMutateOrganization } from '../../auth.js';
+import { canMutateOrganization, canViewOrganization, ORG_REQUIRED_MESSAGE } from '../../auth.js';
 import { assertOwnerOrgTicketWriteAllowed, parseViewerOrganizationId } from '../../lib/partnerTicketAccess.js';
 import { runDb, getRow, allRows } from '../../lib/db.cjs';
 import { getMembershipRole, isTechMembership } from '../../lib/orgMembership.cjs';
@@ -17,8 +17,19 @@ export function registerDetailNotesRoutes(tickets: TicketsApp) {
       const orgId =
           req.query.organizationId != null ? parseInt(req.query.organizationId, 10) : req.user.organizationId;
       try {
-          const row = await assertTicketNotesViewAccess(req, res, db, orgId, rawTn);
-          if (!row) return;
+          if (!rawTn) {
+              return res.status(400).json({ error: 'ticketNumber is required' });
+          }
+          if (!orgId) {
+              return res.status(400).json({ error: ORG_REQUIRED_MESSAGE });
+          }
+          if (!(await canViewOrganization(req.user, orgId))) {
+              return res.status(403).json({ error: 'You do not have access to that organization' });
+          }
+          const row = await resolveTicketRowForOrg(db, orgId, rawTn);
+          if (!row) {
+              return res.json({ reviewRequired: false });
+          }
           const reviewRequired = await computeTicketNotesReviewRequired(db, row.id, req.user.id);
           res.json({ reviewRequired });
       } catch (e) {

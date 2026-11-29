@@ -34,7 +34,7 @@ export function registerDetailViewLogRoutes(tickets: TicketsApp) {
       try {
           const row = await resolveTicketRowForOrg(db, orgId, rawTn);
           if (!row) {
-              return res.status(404).json({ error: 'Ticket not found' });
+              return res.json({ events: [] });
           }
           await pruneTicketViewEvents(db, row.id);
           const rows = await allRows(
@@ -92,7 +92,7 @@ export function registerDetailViewLogRoutes(tickets: TicketsApp) {
       try {
           const row = await resolveTicketRowForOrg(db, orgId, rawTn);
           if (!row) {
-              return res.status(404).json({ error: 'Ticket not found' });
+              return res.json({ success: true, skipped: true });
           }
           const userRow = await getRow(db, 'SELECT full_name, username, email FROM users WHERE id = ?', [userId]);
           const displayName =

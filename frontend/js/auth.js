@@ -45,6 +45,7 @@ function getFriendlyErrorMessage(error) {
 
 function applySessionPayload(data) {
     if (!data || !data.token || !data.user) return false;
+    clearExplicitLogout();
     authToken = data.token;
     activeOrganizationId = null;
     currentUser = data.user;
@@ -58,6 +59,7 @@ function applySessionPayload(data) {
  * Does not use a Locus user table.
  */
 async function ensureSession() {
+    if (hasExplicitLogout()) return false;
     try {
         const headers = { Accept: 'application/json' };
         if (authToken) headers.Authorization = 'Bearer ' + authToken;
@@ -178,8 +180,34 @@ async function resetPassword(token, password) {
     }
 }
 
+const EXPLICIT_LOGOUT_KEY = 'locusExplicitLogout';
+
 function loginPageHref() {
-    return window.LOCUS_REQUIRE_LOGIN === true ? 'login.html' : 'index.html';
+    return 'login.html';
+}
+
+function hasExplicitLogout() {
+    try {
+        return sessionStorage.getItem(EXPLICIT_LOGOUT_KEY) === '1';
+    } catch (_e) {
+        return false;
+    }
+}
+
+function markExplicitLogout() {
+    try {
+        sessionStorage.setItem(EXPLICIT_LOGOUT_KEY, '1');
+    } catch (_e) {
+        /* ignore quota / private mode */
+    }
+}
+
+function clearExplicitLogout() {
+    try {
+        sessionStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+    } catch (_e) {
+        /* ignore */
+    }
 }
 
 function clearAuthStateAndRedirect() {
@@ -193,26 +221,27 @@ function clearAuthStateAndRedirect() {
     if (window.mobilePinchZoomGuard && typeof window.mobilePinchZoomGuard.off === 'function') {
         window.mobilePinchZoomGuard.off();
     }
-    window.location.href = loginPageHref();
+    window.location.replace(loginPageHref());
 }
 
 // Logout
 async function logout() {
     const token = authToken || localStorage.getItem('authToken');
-    try {
-        if (token) {
-            await fetch(`${getApiBase()}/auth/logout`, {
+    markExplicitLogout();
+    if (token) {
+        try {
+            void fetch(`${getApiBase()}/auth/logout`, {
                 method: 'POST',
                 headers: {
                     'Authorization': 'Bearer ' + token
-                }
+                },
+                keepalive: true
             });
+        } catch (error) {
+            console.warn('Logout request failed; clearing local session anyway:', error);
         }
-    } catch (error) {
-        console.warn('Logout request failed; clearing local session anyway:', error);
-    } finally {
-        clearAuthStateAndRedirect();
     }
+    clearAuthStateAndRedirect();
 }
 
 // Get current user
@@ -543,6 +572,8 @@ initAuth();
 window.authModule = {
     login,
     ensureSession,
+    hasExplicitLogout,
+    clearExplicitLogout,
     requestPasswordReset,
     resetPassword,
     logout,

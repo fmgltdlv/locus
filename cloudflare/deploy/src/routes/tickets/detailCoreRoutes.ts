@@ -72,7 +72,7 @@ export function registerDetailCoreTerminalRoutes(tickets: TicketsApp) {
       try {
           const row = await findFullTicketRowForOrg(db, orgId, rawTn);
           if (!row) {
-              return res.status(404).json({ error: 'Ticket not found' });
+              return res.json({ ticket: null, notFound: true });
           }
           const includeRaw = req.query.include != null ? String(req.query.include).trim().toLowerCase() : '';
           const includeTokens = includeRaw
