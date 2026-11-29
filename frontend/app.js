@@ -38,21 +38,19 @@ document.addEventListener('DOMContentLoaded', async function() {
         try {
             await window.authModule.ensureSession();
         } catch (_e) {
-            /* unauthorized handled below */
+            /* session mint retried below */
+        }
+        if (!window.authModule.isAuthenticated()) {
+            try {
+                await window.authModule.ensureSession();
+            } catch (_e) {
+                /* continue; APIs fall back to hub operator */
+            }
         }
     }
 
-    // Check authentication first (Access session or local stub — no Locus user row)
-    if (!window.authModule || !window.authModule.isAuthenticated()) {
-        if (window.pwaBootOverlay && typeof window.pwaBootOverlay.releaseAppDataBoot === 'function') {
-            window.pwaBootOverlay.releaseAppDataBoot();
-        }
-        const gate = document.getElementById('accessRequiredOverlay');
-        if (gate) {
-            gate.hidden = false;
-            gate.removeAttribute('hidden');
-        }
-        return;
+    if (window.authModule && window.authModule.isAuthenticated() && window.pwaBootOverlay) {
+        window.pwaBootOverlay.retainForAppData();
     }
 
     // Public Worker tuning (cooperative lock ms for ticket refresh UI); non-blocking on failure

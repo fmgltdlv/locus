@@ -54,7 +54,7 @@ function applySessionPayload(data) {
 }
 
 /**
- * Mint or refresh an app session via Cloudflare Access (or local stub).
+ * Mint or refresh an app session (hub operator token from GET /auth/session).
  * Does not use a Locus user table.
  */
 async function ensureSession() {

@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { SignJWT, jwtVerify, createRemoteJWKSet, type JWTPayload } from "jose";
+import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import type { Context, Next } from "hono";
 // @ts-ignore — CJS module; wrangler bundles it
 import { runDb } from "./lib/db.cjs";
@@ -25,72 +25,8 @@ export const EMAIL_PASSWORD_REQUIRED_MESSAGE = "Email and password are required"
 /** Single implicit hub after D1 orgs were removed. */
 export const HUB_ORGANIZATION_ID = 1;
 
-const APP_ENVS_ALLOWING_STUB_SESSION = new Set(["development", "dev", "test", "local"]);
-
-export function appEnvAllowsStubSession(env: { APP_ENV?: string; ALLOW_STUB_SESSION?: string }): boolean {
-  if (String(env.ALLOW_STUB_SESSION || "").trim() === "1") return true;
-  const v = String(env.APP_ENV || "").trim().toLowerCase();
-  return APP_ENVS_ALLOWING_STUB_SESSION.has(v);
-}
-
-export function isLocalDevRequestUrl(url: string): boolean {
-  try {
-    const h = new URL(url).hostname;
-    return h === "127.0.0.1" || h === "localhost" || h === "::1";
-  } catch {
-    return false;
-  }
-}
-
-function accessTeamHost(raw: string): string {
-  const t = String(raw || "")
-    .trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/+$/, "");
-  if (!t) return "";
-  return t.includes(".") ? t : `${t}.cloudflareaccess.com`;
-}
-
-function emailFromAccessPayload(payload: Record<string, unknown> | JWTPayload | null): string | null {
-  if (!payload) return null;
-  for (const key of ["email", "mail", "preferred_username", "sub"]) {
-    const v = (payload as Record<string, unknown>)[key];
-    if (v != null && String(v).trim() !== "") return String(v).trim();
-  }
-  return null;
-}
-
-let accessJwksCache: { key: string; jwks: ReturnType<typeof createRemoteJWKSet> } | null = null;
-
-/**
- * Cryptographically verify Cloudflare Access JWT (JWKS + issuer + audience).
- * Returns null unless `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` are set and the signature is valid.
- */
-export async function emailFromVerifiedCfAccessJwt(
-  header: string | undefined | null,
-  env: { CF_ACCESS_TEAM_DOMAIN?: string; CF_ACCESS_AUD?: string }
-): Promise<string | null> {
-  const token = String(header || "").trim();
-  const host = accessTeamHost(String(env.CF_ACCESS_TEAM_DOMAIN || ""));
-  const aud = String(env.CF_ACCESS_AUD || "").trim();
-  if (!token || !host || !aud) return null;
-  const cacheKey = `${host}|${aud}`;
-  try {
-    if (!accessJwksCache || accessJwksCache.key !== cacheKey) {
-      accessJwksCache = {
-        key: cacheKey,
-        jwks: createRemoteJWKSet(new URL(`https://${host}/cdn-cgi/access/certs`)),
-      };
-    }
-    const { payload } = await jwtVerify(token, accessJwksCache.jwks, {
-      issuer: `https://${host}`,
-      audience: aud,
-    });
-    return emailFromAccessPayload(payload as Record<string, unknown>);
-  } catch {
-    return null;
-  }
-}
+/** Default Ticket Hub operator when no app Bearer JWT is present. */
+export const STUB_OPERATOR_EMAIL = "operator@localhost";
 
 export function hubOperatorUser(email: string): AuthUser {
   const e = String(email || "operator").trim() || "operator";
@@ -261,32 +197,17 @@ export async function maybeRecordActivityLogin(
 }
 
 export async function authMiddleware(c: Context<{ Bindings: Env; Variables: { user: AuthUser } }>, next: Next) {
-  const accessEmail = await emailFromVerifiedCfAccessJwt(
-    c.req.header("Cf-Access-Jwt-Assertion"),
-    c.env
-  );
-  if (accessEmail) {
-    c.set("user", hubOperatorUser(accessEmail));
-    return await next();
-  }
-
   const token = c.req.header("Authorization")?.replace(/^Bearer\s+/, "") || "";
-  if (!token) {
-    return c.json({ error: "Authentication required" }, 401);
-  }
-
   const secret = String(c.env.JWT_SECRET || "").trim();
-  if (!secret) {
-    return c.json({ error: "Server misconfiguration: JWT_SECRET" }, 500);
+  if (token && secret) {
+    const decoded = await verifyToken(token, secret);
+    if (decoded) {
+      const email = String(decoded.email || decoded.username || STUB_OPERATOR_EMAIL);
+      c.set("user", hubOperatorUser(email));
+      return await next();
+    }
   }
-
-  const decoded = await verifyToken(token, secret);
-  if (!decoded) {
-    return c.json({ error: "Invalid or expired token" }, 401);
-  }
-
-  const email = String(decoded.email || decoded.username || "operator");
-  c.set("user", hubOperatorUser(email));
+  c.set("user", hubOperatorUser(STUB_OPERATOR_EMAIL));
   return await next();
 }
 
@@ -389,5 +310,5 @@ export async function login(
   _secret: string,
   _jwtExpiryRaw?: string
 ): Promise<never> {
-  throw new Error("Password login is disabled; use Cloudflare Access or GET /api/auth/session");
+  throw new Error("Password login is disabled; use GET /api/auth/session");
 }

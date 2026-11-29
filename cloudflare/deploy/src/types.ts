@@ -65,14 +65,6 @@ export type Env = {
   NGEN_ACCESS_TOKEN_CACHE_TTL_MS?: string;
   /** Deployment environment marker. Use "production" for deployed Workers. */
   APP_ENV?: string;
-  /** When `"1"`, GET /api/auth/session issues a local operator token without Cloudflare Access. */
-  ALLOW_STUB_SESSION?: string;
-  /**
-   * Cloudflare Access team host (`yourteam` or `yourteam.cloudflareaccess.com`) and application AUD.
-   * Required to accept `Cf-Access-Jwt-Assertion` (JWKS-verified).
-   */
-  CF_ACCESS_TEAM_DOMAIN?: string;
-  CF_ACCESS_AUD?: string;
   /** When `"1"`, Ticket Hub bulk renewal (POST /api/tickets/renew) is enabled. */
   ENABLE_TICKET_RENEWAL?: string;
   /**

@@ -46,9 +46,6 @@ TICKET_DETAIL_COOP_LOCK_MS = "120000"
 ENABLE_TICKET_RENEWAL = "0"
 GEOCODING_BIAS_BBOX = "-120.006,35.002,-114.04,42.002"
 WORKER_ORIGIN = "https://your-worker.example.com"
-# Optional: verify Cloudflare Access JWTs (also wrangler secret put CF_ACCESS_AUD)
-# CF_ACCESS_TEAM_DOMAIN = "yourteam.cloudflareaccess.com"
-# CF_ACCESS_AUD = "REPLACE_WITH_ACCESS_APPLICATION_AUD"
 
 # --- Staging ---
 [env.staging]

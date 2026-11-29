@@ -6,9 +6,7 @@ import {
   verifyToken,
   HUB_ORGANIZATION_ID,
   hubOperatorUser,
-  emailFromVerifiedCfAccessJwt,
-  appEnvAllowsStubSession,
-  isLocalDevRequestUrl,
+  STUB_OPERATOR_EMAIL,
 } from "../auth.js";
 import type { AuthUser, Env } from "../types.js";
 
@@ -55,13 +53,6 @@ r.get("/session", async (c) => {
   if (!secret) {
     return c.json({ error: "Server misconfiguration: JWT_SECRET" }, 500);
   }
-  const accessEmail = await emailFromVerifiedCfAccessJwt(
-    c.req.header("Cf-Access-Jwt-Assertion"),
-    c.env
-  );
-  if (accessEmail) {
-    return c.json(await mintSession(c.env, accessEmail));
-  }
   const bearer = c.req.header("Authorization")?.replace(/^Bearer\s+/, "") || "";
   if (bearer) {
     const decoded = await verifyToken(bearer, secret);
@@ -69,20 +60,13 @@ r.get("/session", async (c) => {
       return c.json(await mintSession(c.env, String(decoded.email || decoded.username)));
     }
   }
-  if (appEnvAllowsStubSession(c.env) || isLocalDevRequestUrl(c.req.url)) {
-    return c.json(await mintSession(c.env, "operator@localhost"));
-  }
-  return c.json(
-    { error: "Not authorized. Sign in through your organization's access gateway." },
-    401
-  );
+  return c.json(await mintSession(c.env, STUB_OPERATOR_EMAIL));
 });
 
 r.post("/login", async (c) => {
   return c.json(
     {
-      error:
-        "Password login is disabled. Sign in through your organization's access gateway, or open this app from an allowed origin.",
+      error: "Password login is disabled. Open this app to receive a session automatically.",
     },
     410
   );
