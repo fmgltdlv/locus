@@ -40,7 +40,7 @@ Serve `frontend/` and match `config-override.js` to the Worker origin (often `ht
 
 - **API URL** — `window.API_BASE_URL` / `window.DEV_API_BASE_URL` in `config-override.js`
 - **Worker secrets** — `wrangler secret put` and `.dev.vars` (gitignored); see [DEPLOYMENT.md](DEPLOYMENT.md)
-- **CORS** — `CORS_ORIGINS` and `PASSWORD_RESET_ORIGIN` in `wrangler.toml`
+- **CORS** — `CORS_ORIGINS` in `wrangler.toml`
 - **Ticket renewal / remark / create** — `ENABLE_TICKET_RENEWAL=1` on the Worker
 
 ## Troubleshooting

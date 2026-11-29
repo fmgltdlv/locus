@@ -9,7 +9,7 @@ import {
     canViewOrganization,
 } from "../auth.js";
 import { safeParseJSON } from "../lib/utils.js";
-import { sanitizeWorkflowAckComplianceInSettings } from "../lib/workflowAckCompliance.cjs";
+import { getWorkflowAckCompliancePolicy, sanitizeWorkflowAckComplianceInSettings } from "../lib/workflowAckCompliance.cjs";
 import { getSubscriptionTierColumnFromSettings } from "../lib/subscriptionTier.js";
 import { invalidateOrgActiveTicketListCache } from "../lib/ticketListCache.js";
 import { buildExpressReq, expressReqResMiddleware, jsonBodyMiddleware, ResShim, respondAfterDb } from "../expressCompat.js";
@@ -44,6 +44,7 @@ function mapOrganizationRow(row, req) {
         }
     }
     const out = { ...rest, settings };
+    out.workflowAckCompliance = getWorkflowAckCompliancePolicy(row);
     if (row.is_public_catalog != null) out.isPublicCatalog = Number(row.is_public_catalog) === 1;
     if (row.share_to_public != null) out.shareToPublic = Number(row.share_to_public) === 1;
     if (row.public_identity_mode != null) out.publicIdentityMode = row.public_identity_mode || 'named';

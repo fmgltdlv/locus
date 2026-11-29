@@ -114,8 +114,8 @@ function frontendOrigin(env: Env): string {
   return appFrontendOrigin(env);
 }
 
-function workerApiOrigin(env: Env): string {
-  return String(env.WORKER_ORIGIN || "").trim().replace(/\/+$/, "");
+function workerApiOrigin(_env: Env): string {
+  return "";
 }
 
 /**
@@ -653,7 +653,7 @@ r.post("/signup", async (c) => {
     });
   }
 
-  const resetSecret = String(c.env.PASSWORD_RESET_SECRET || "").trim();
+  const resetSecret = "";
   if (!resetSecret) {
     return c.json({ error: "Server misconfiguration: PASSWORD_RESET_SECRET" }, 500);
   }
@@ -750,7 +750,7 @@ r.post("/resend-verification", async (c) => {
   } | null;
   if (!pending) return c.json(generic);
 
-  const resetSecret = String(c.env.PASSWORD_RESET_SECRET || "").trim();
+  const resetSecret = "";
   if (!resetSecret) return c.json(generic);
 
   const token = generateToken();
@@ -893,7 +893,7 @@ r.post("/verify-email", async (c) => {
 
 async function runVerify(c: any, token: string): Promise<VerifyResult> {
   if (!token) return { ok: false, status: 400, body: { error: "Verification token is required." } };
-  const resetSecret = String(c.env.PASSWORD_RESET_SECRET || "").trim();
+  const resetSecret = "";
   if (!resetSecret) {
     return { ok: false, status: 500, body: { error: "Server misconfiguration: PASSWORD_RESET_SECRET" } };
   }

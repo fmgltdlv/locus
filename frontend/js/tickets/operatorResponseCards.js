@@ -60,24 +60,13 @@
         return cd;
     }
 
-    function shouldPaintResponsesGreenAfterAck(ticket) {
-        if (!ticket || !ticket.hasWorkflowAck) return false;
-        const mod = global.workflowAckComplianceModule;
-        const policy =
-            mod && typeof mod.getCurrentOrgWorkflowAckPolicy === 'function'
-                ? mod.getCurrentOrgWorkflowAckPolicy()
-                : null;
-        return !!(policy && policy.greenResponsesAfterAck);
-    }
-
-    function buildStatusIndicatorHtml(response, index, context, paintGreen) {
+    function buildStatusIndicatorHtml(response, index, context) {
         const mod = global.workflowAckModule;
         if (!mod || typeof mod.buildOperatorResponseStatusIndicatorHtml !== 'function') return '';
         const operatorStatus = response.effectiveStatus || response.operatorStatus || 'READY';
         const stationLabel = response.operatorName || response.stationCode || response.operatorCode || '';
         return mod.buildOperatorResponseStatusIndicatorHtml({
             operatorStatus,
-            indicatorKind: paintGreen ? 'ready' : undefined,
             stationLabel,
             respIndex: index,
             context: context === 'hub' ? 'hub' : 'popup',
@@ -100,10 +89,8 @@
             (ticket.outstandingOperators.includes(response.operatorName) ||
                 ticket.outstandingOperators.includes(response.stationCode));
         const operatorStatus = response.effectiveStatus || response.operatorStatus || 'READY';
-        const paintGreen = shouldPaintResponsesGreenAfterAck(ticket);
         let statusClass = 'ready';
-        if (paintGreen) statusClass = 'acked-green';
-        else if (operatorStatus === 'NOT_READY') statusClass = 'not-ready';
+        if (operatorStatus === 'NOT_READY') statusClass = 'not-ready';
         else if (operatorStatus === 'ACTION_REQUIRED') statusClass = 'action-required';
 
         const nameStr = response.operatorName != null ? String(response.operatorName).trim() : '';
@@ -119,7 +106,7 @@
             shortDisplay != null
                 ? `<div class="ticket-response-card-code-desc">${escapeCardHtml(shortDisplay)}</div>`
                 : '';
-        const statusIndicatorHtml = buildStatusIndicatorHtml(response, index, context, paintGreen);
+        const statusIndicatorHtml = buildStatusIndicatorHtml(response, index, context);
         const statusLabel =
             typeof global.formatWorkflowStatusDisplay === 'function'
                 ? global.formatWorkflowStatusDisplay(operatorStatus)

@@ -65,15 +65,8 @@ function getNgenEnquiryStatus(ticket) {
     return raw != null ? String(raw).trim() : '';
 }
 
-/** USAN renewal notice — operator/count ack gates waived only when org enables renewalAckWaivers. */
 function isRenewalEnquiryStatus(ticket) {
     return getNgenEnquiryStatus(ticket).toUpperCase() === 'RNEW';
-}
-
-function renewalAckWaiversApply(ticket) {
-    const mod = window.workflowAckComplianceModule;
-    const policy = mod ? mod.getCurrentOrgWorkflowAckPolicy() : { renewalAckWaivers: false };
-    return isRenewalEnquiryStatus(ticket) && !!policy.renewalAckWaivers;
 }
 
 function ticketHasBlockingOperatorCodes(ticket) {
@@ -88,7 +81,6 @@ function ticketHasBlockingOperatorCodes(ticket) {
 }
 
 function ticketAckBlockedByOperatorCodes(ticket) {
-    if (renewalAckWaiversApply(ticket)) return false;
     return ticketHasBlockingOperatorCodes(ticket);
 }
 
@@ -107,7 +99,7 @@ function shouldShowReadyButton(ticket, opts) {
     if (!ticket || ticket.shared || (opts && opts.shared)) return false;
     if (!userMayAcknowledgeWorkflow()) return false;
     const wfStatus = getTicketWorkflowStatus(ticket);
-    if (wfStatus === 'NOT_READY' && !renewalAckWaiversApply(ticket)) return false;
+    if (wfStatus === 'NOT_READY') return false;
     if (wfStatus === 'READY' || wfStatus === 'CANCELLED' || wfStatus === 'EXPIRED') {
         return false;
     }
@@ -565,12 +557,10 @@ async function evaluateWorkflowAckGates(ticket) {
     const evidenceRequired = !!(policy && policy.requiredPhotoCount > 0);
 
     const status = getTicketWorkflowStatus(liveTicket);
-    const renewalWaivers = renewalAckWaiversApply(liveTicket);
 
     const gates = {
-        renewalWaivers,
         statusOk:
-            (status !== 'NOT_READY' || renewalWaivers) &&
+            status !== 'NOT_READY' &&
             status !== 'CANCELLED' &&
             status !== 'EXPIRED',
         notAlreadyAcked: !liveTicket.hasWorkflowAck && status !== 'READY',
@@ -741,15 +731,11 @@ async function openWorkflowAckModalInner(ticket) {
     const items = [
         {
             ok: gates.statusOk,
-            label: gates.renewalWaivers
-                ? 'Utility responses not required (USAN renewal / RNEW)'
-                : 'Utilities responded (not Not Ready)',
+            label: 'Utilities responded (not Not Ready)',
         },
         {
             ok: gates.operatorsOk,
-            label: gates.renewalWaivers
-                ? 'Operator codes waived (USAN renewal / RNEW)'
-                : `No pending operator codes (${blockingCodes})`,
+            label: `No pending operator codes (${blockingCodes})`,
         },
     ];
     if (ackPolicy.requiredPhotoCount > 0) {

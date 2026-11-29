@@ -54,10 +54,8 @@
                 <button type="button" class="admin-tab" data-tab="users" onclick="switchTab('users', this)">Users</button>
                 <button type="button" class="admin-tab admin-tab-dev-only" data-tab="serviceRequests" onclick="switchTab('serviceRequests', this)"><span class="admin-tab-inner"><span class="admin-tab-text">Service Requests</span><span class="admin-tab-badge" hidden aria-hidden="true"></span></span></button>
                 <button type="button" class="admin-tab" id="adminTabPublicSharing" data-tab="publicSharing" onclick="switchTab('publicSharing', this)">Public sharing</button>
-                <button type="button" class="admin-tab" data-tab="workflow" onclick="switchTab('workflow', this)">Workflow</button>
                 <button type="button" class="admin-tab admin-tab-dev-only" data-tab="errors" onclick="switchTab('errors', this)"><span class="admin-tab-inner"><span class="admin-tab-text">Errors</span><span class="admin-tab-badge" hidden aria-hidden="true"></span></span></button>
                 <button type="button" class="admin-tab admin-tab-dev-only" data-tab="aerialCatalog" onclick="switchTab('aerialCatalog', this)">Aerial catalog</button>
-                <button type="button" class="admin-tab admin-tab-dev-only" data-tab="appSettings" onclick="switchTab('appSettings', this)">App Settings</button>
             </div>
             <div class="admin-tabs-mobile">
                 <label for="adminTabSelect" class="admin-tab-select-label">Section</label>
@@ -167,19 +165,6 @@
             </div>
         </div>
 
-        <!-- Workflow Tab -->
-        <div id="workflowTab" class="admin-content">
-            <div class="admin-card">
-                <div class="admin-card-header">
-                    <h2 class="admin-card-title">Workflow acknowledgement</h2>
-                    <button type="button" class="admin-button admin-button-secondary" onclick="loadWorkflowSettings()">Refresh</button>
-                </div>
-                <div id="workflowPanel">
-                    <p style="color: #666;">Workflow settings use your current organization.</p>
-                </div>
-            </div>
-        </div>
-
         <!-- Errors (dev) -->
         <div id="errorsTab" class="admin-content">
             <div class="admin-card">
@@ -265,114 +250,6 @@
             </div>
         </div>
 
-        <!-- App Settings (dev) -->
-        <div id="appSettingsTab" class="admin-content">
-            <div class="admin-card">
-                <div class="admin-card-header">
-                    <h2 class="admin-card-title">App Settings</h2>
-                </div>
-                <p style="font-size: 0.85rem; color: #666; margin: 0 0 1rem;">These switches apply to every organization.</p>
-                <form class="admin-form" id="appSettingsForm" onsubmit="return false;" style="max-width: 520px;">
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="showPublicSharingTabToggle" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
-                            <input type="checkbox" id="showPublicSharingTabToggle" checked />
-                            <span>Show Public sharing tab</span>
-                        </label>
-                        <p style="font-size: 0.75rem; color: #666; margin-top: 0.25rem;">When unchecked, the Public sharing tab is hidden for all admins.</p>
-                    </div>
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="enableTicketActionsToggle" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
-                            <input type="checkbox" id="enableTicketActionsToggle" checked />
-                            <span>Enable ticket actions</span>
-                        </label>
-                        <p style="font-size: 0.75rem; color: #666; margin-top: 0.25rem;">When unchecked, renew, remark, create ticket, and the other ticket actions tied to this switch are hidden and blocked for everyone, including developers.</p>
-                    </div>
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="hideSiteDocumentationToggle" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
-                            <input type="checkbox" id="hideSiteDocumentationToggle" />
-                            <span>Hide site documentation</span>
-                        </label>
-                        <p style="font-size: 0.75rem; color: #666; margin-top: 0.25rem;">When checked, Request Services is hidden and new requests cannot be sent. The Admin Service Requests list stays available.</p>
-                    </div>
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="enableGuidedTourToggle" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
-                            <input type="checkbox" id="enableGuidedTourToggle" />
-                            <span>Guided tour</span>
-                        </label>
-                        <p style="font-size: 0.75rem; color: #666; margin-top: 0.25rem;">When checked, first-time users see the tour, and Take a tour appears in the User Guide.</p>
-                    </div>
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="closeSignupsToggle" style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
-                            <input type="checkbox" id="closeSignupsToggle" />
-                            <span>Close new signups</span>
-                        </label>
-                        <p style="font-size: 0.75rem; color: #666; margin-top: 0.25rem;">When checked, the signup link is hidden and new accounts cannot be created. People who already have a verification email can still finish it.</p>
-                    </div>
-                    <button type="button" class="admin-button admin-button-primary" onclick="saveAppSettings()">Save</button>
-                </form>
-                <p id="appSettingsStatus" style="font-size: 0.85rem; color: #c0392b; margin: 0.75rem 0 0;"></p>
-            </div>
-            <div class="admin-card" style="margin-top: 1.5rem;">
-                <div class="admin-card-header">
-                    <h2 class="admin-card-title">Shared service account</h2>
-                </div>
-                <p style="font-size: 0.85rem; color: #666; margin: 0 0 1rem; line-height: 1.45;">
-                    One USAN login for Locus. This account retrieves and matches tickets for the product. It is not managed per organization.
-                </p>
-                <p id="appSettingsServiceAccountHint" style="font-size: 0.8rem; color: #666; margin: 0 0 0.75rem;"></p>
-                <form class="admin-form" id="appSettingsServiceAccountForm" onsubmit="return false;" style="max-width: 520px;">
-                    <input type="hidden" id="appSettingsServiceAccountOrgId" value="" />
-                    <input type="hidden" id="appSettingsServiceAccountId" value="" />
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="appSettingsServiceAccountLabel">Label (optional)</label>
-                        <input type="text" class="admin-form-input" id="appSettingsServiceAccountLabel" autocomplete="off" />
-                    </div>
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="appSettingsServiceAccountUsername">USAN username *</label>
-                        <input type="text" class="admin-form-input" id="appSettingsServiceAccountUsername" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" />
-                    </div>
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="appSettingsServiceAccountPassword">USAN password</label>
-                        <input type="password" class="admin-form-input" id="appSettingsServiceAccountPassword" autocomplete="off" disabled data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" />
-                        <p style="font-size: 0.75rem; color: #666; margin-top: 0.25rem;">Required when adding the account. Leave blank when saving an existing account to keep the current password.</p>
-                    </div>
-                    <div class="modal-actions" style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-                        <button type="button" class="admin-button admin-button-primary" onclick="saveSharedServiceAccount()">Save service account</button>
-                        <button type="button" class="admin-button admin-button-danger" id="appSettingsServiceAccountRemoveBtn" onclick="deleteSharedServiceAccount()" style="display: none;">Remove</button>
-                    </div>
-                </form>
-                <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid #e0e0e0;" />
-                <div class="admin-card-header">
-                    <h3 class="admin-card-title" style="font-size: 1rem;">Sync</h3>
-                    <button type="button" class="admin-button admin-button-secondary" onclick="loadUsanSyncSettings()">Reload</button>
-                </div>
-                <p style="font-size: 0.85rem; color: #666; margin: 0 0 1rem;">
-                    Choose how far back sync should look when checking for tickets.
-                </p>
-                <p id="usanSyncSaveHint" style="display: none; font-size: 0.8rem; color: #666; margin: 0 0 0.75rem;">
-                    You can use this value for the next run, but only developers can save it permanently.
-                </p>
-                <p id="usanSyncStatus" style="font-size: 0.85rem; color: #c0392b; margin: 0 0 0.75rem;"></p>
-                <form class="admin-form" id="usanSyncForm" onsubmit="return false;" style="max-width: 420px;">
-                    <div class="admin-form-group">
-                        <label class="admin-form-label" for="usanSyncDaysBack">Days back (full window)</label>
-                        <input type="number" id="usanSyncDaysBack" class="admin-form-input" min="1" max="120" step="1" />
-                        <p id="usanSyncDevDaysHint" style="display: none; font-size: 0.8rem; color: #666; margin: 0.35rem 0 0;"></p>
-                    </div>
-                    <button type="button" class="admin-button admin-button-primary" id="usanSyncSaveBtn" onclick="saveUsanSyncSettings()">Save settings</button>
-                </form>
-                <h3 class="admin-card-title" style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Run full list sync</h3>
-                <p style="font-size: 0.85rem; color: #666; margin: 0 0 0.75rem;">
-                    Uses your current organization.
-                </p>
-                <label style="display:flex; align-items:center; gap:0.45rem; margin:0 0 0.75rem; font-size:0.85rem; color:#666;">
-                    <input type="checkbox" id="usanSyncForceRebuild" />
-                    Force rebuild existing rows instead of skipping unchanged tickets
-                </label>
-                <button type="button" class="admin-button admin-button-primary" id="usanSyncFullRunBtn" onclick="runAdminUsanFullSync()">Run full list sync</button>
-                <p id="usanSyncRunStatus" style="display:none; margin-top: 0.6rem; font-size: 0.85rem; color: #e5e5e5;"></p>
-            </div>
-        </div>
     </div>
 
     <!-- Create User Modal -->

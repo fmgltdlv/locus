@@ -45,15 +45,14 @@ async function loadSummaryContext(
     range: { from: string; to: string; dateField: 'lodged_on' | 'expires_at' }
 ) {
     const ctx = await loadWorkflowAckContextForOrg(db, orgId);
-    const analyticsOpts = { renewalAckWaivers: ctx.renewalAckWaivers, expiringSoonDays: ctx.expiringSoonDays };
+    const analyticsOpts = { expiringSoonDays: ctx.expiringSoonDays };
     const summary = await ticketAnalytics.buildAnalyticsSummary(
         db,
         orgId,
         range,
         ctx.ackMap as Record<string, unknown>,
         (ticket, map) =>
-            computeWorkflowStatusForTicket(ticket, map as WorkflowAckMap, 'owner', analyticsOpts),
-        analyticsOpts
+            computeWorkflowStatusForTicket(ticket, map as WorkflowAckMap, 'owner', analyticsOpts)
     );
     return { summary, analyticsOpts };
 }
@@ -118,14 +117,13 @@ export function registerTicketsAnalyticsRoutes(tickets: TicketsApp) {
             return res.status(400).json({ error: rangeParsed.error });
         }
         try {
-            const { summary, analyticsOpts } = await loadSummaryContext(db, orgId, rangeParsed);
+            const { summary } = await loadSummaryContext(db, orgId, rangeParsed);
             const list = await ticketAnalytics.listAnalyticsTicketsByKind(
                 db,
                 orgId,
                 rangeParsed,
                 'blockers',
-                200,
-                analyticsOpts
+                200
             );
             res.json({
                 range: rangeParsed,
@@ -156,14 +154,13 @@ export function registerTicketsAnalyticsRoutes(tickets: TicketsApp) {
             return res.status(400).json({ error: rangeParsed.error });
         }
         try {
-            const { summary, analyticsOpts } = await loadSummaryContext(db, orgId, rangeParsed);
+            const { summary } = await loadSummaryContext(db, orgId, rangeParsed);
             const list = await ticketAnalytics.listAnalyticsTicketsByKind(
                 db,
                 orgId,
                 rangeParsed,
                 'pending-utility',
-                200,
-                analyticsOpts
+                200
             );
             res.json({
                 range: rangeParsed,

@@ -8,8 +8,6 @@ const MAX_EXPIRING_SOON_DAYS = 15;
 const DEFAULT_POLICY = Object.freeze({
     requiredPhotoCount: 0,
     droneMapMode: 'none',
-    renewalAckWaivers: false,
-    greenResponsesAfterAck: false,
     expiringSoonDays: DEFAULT_EXPIRING_SOON_DAYS,
     notReadyCodes: null,
     actionRequiredCodes: null,
@@ -45,8 +43,6 @@ function normalizeWorkflowAckComplianceSettings(raw) {
     return {
         requiredPhotoCount: 0,
         droneMapMode: 'none',
-        renewalAckWaivers: src.renewalAckWaivers === true,
-        greenResponsesAfterAck: src.greenResponsesAfterAck === true,
         expiringSoonDays: normalizeExpiringSoonDays(src.expiringSoonDays),
         notReadyCodes: normalizeList(src.notReadyCodes),
         actionRequiredCodes: normalizeList(src.actionRequiredCodes),
@@ -80,6 +76,9 @@ function getAckBlockingCodesForCurrentOrg() {
 }
 
 function getOrgWorkflowAckPolicy(org) {
+    if (org && org.workflowAckCompliance && typeof org.workflowAckCompliance === 'object') {
+        return normalizeWorkflowAckComplianceSettings(org.workflowAckCompliance);
+    }
     const settings = org && org.settings && typeof org.settings === 'object' ? org.settings : {};
     return normalizeWorkflowAckComplianceSettings(settings[WORKFLOW_ACK_COMPLIANCE_KEY]);
 }

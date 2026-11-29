@@ -156,20 +156,7 @@ function normalizeResponseCount(value) {
     return Number.isFinite(n) ? Math.max(0, n) : null;
 }
 
-function isRenewalEnquiryStatus(row) {
-    const raw =
-        row.ngen_enquiry_status != null
-            ? String(row.ngen_enquiry_status).trim()
-            : row.provider_enquiry_status != null
-              ? String(row.provider_enquiry_status).trim()
-              : row.current_ngen_enquiry_status != null
-                ? String(row.current_ngen_enquiry_status).trim()
-                : '';
-    return raw.toUpperCase() === 'RNEW';
-}
-
-function ticketPendingByCountRule(row, renewalAckWaivers = false) {
-    if (isRenewalEnquiryStatus(row) && renewalAckWaivers) return false;
+function ticketPendingByCountRule(row) {
     const lane = row.sync_lane != null ? String(row.sync_lane).trim().toLowerCase() : '';
     if (lane === 'posr_public') return false;
     const required = normalizeResponseCount(row.required_response_count);
@@ -222,10 +209,8 @@ function pendingUtilityCodesOnTicket(opRows) {
  * @param {{ from: string, to: string, dateField: 'lodged_on'|'expires_at' }} range
  * @param {Record<string, unknown>} ackMap
  * @param {(ticket: Record<string, unknown>, ackMap: Record<string, unknown>) => string} computeStatus
- * @param {{ renewalAckWaivers?: boolean }} [opts]
  */
-async function buildAnalyticsSummary(db, orgId, range, ackMap, computeStatus, opts = {}) {
-    const renewalAckWaivers = opts.renewalAckWaivers === true;
+async function buildAnalyticsSummary(db, orgId, range, ackMap, computeStatus) {
     const rows = await loadAnalyticsTicketRows(db, orgId, range);
     const ticketIds = (rows || []).map((r) => r.id).filter((id) => id != null);
     const operatorMap = await loadOperatorResponsesForTicketIds(db, ticketIds);
@@ -280,14 +265,11 @@ async function buildAnalyticsSummary(db, orgId, range, ackMap, computeStatus, op
         }
 
         let hasAckBlocker = false;
-        const waiveAckBlockers = isRenewalEnquiryStatus(row) && renewalAckWaivers;
         for (const op of opRows) {
             const code = op.status_code != null ? String(op.status_code).trim() : '';
             if (ACK_BLOCKING_OPERATOR_CODES.includes(code)) {
-                if (!waiveAckBlockers) {
-                    hasAckBlocker = true;
-                    incrementByCode(ackBlockerByCode, code);
-                }
+                hasAckBlocker = true;
+                incrementByCode(ackBlockerByCode, code);
             }
             if (NOT_READY_CODES.includes(code)) {
                 incrementByCode(pendingUtilityByCode, code);
@@ -300,7 +282,7 @@ async function buildAnalyticsSummary(db, orgId, range, ackMap, computeStatus, op
         if (hasAckBlocker) ackBlockerTicketIds.add(row.id);
 
         const pendingCodes = pendingUtilityCodesOnTicket(opRows);
-        const pendingByCount = ticketPendingByCountRule(row, renewalAckWaivers);
+        const pendingByCount = ticketPendingByCountRule(row);
         if (pendingCodes.size > 0 || pendingByCount) {
             pendingUtilityTicketIds.add(row.id);
         }
@@ -320,7 +302,7 @@ async function buildAnalyticsSummary(db, orgId, range, ackMap, computeStatus, op
             byCode: pendingUtilityByCode,
             byCountRule: [...pendingUtilityTicketIds].filter((id) => {
                 const row = (rows || []).find((r) => r.id === id);
-                return row ? ticketPendingByCountRule(row, renewalAckWaivers) : false;
+                return row ? ticketPendingByCountRule(row) : false;
             }).length,
         },
         lateResponses: {
@@ -370,10 +352,8 @@ function rowToAnalyticsTicket(row, opRows) {
  * @param {{ from: string, to: string, dateField: 'lodged_on'|'expires_at' }} range
  * @param {'blockers'|'pending-utility'|'late'} kind
  * @param {number} [limit]
- * @param {{ renewalAckWaivers?: boolean }} [opts]
  */
-async function listAnalyticsTicketsByKind(db, orgId, range, kind, limit = 100, opts = {}) {
-    const renewalAckWaivers = opts.renewalAckWaivers === true;
+async function listAnalyticsTicketsByKind(db, orgId, range, kind, limit = 100) {
     const rows = await loadAnalyticsTicketRows(db, orgId, range);
     const ticketIds = (rows || []).map((r) => r.id).filter((id) => id != null);
     const operatorMap = await loadOperatorResponsesForTicketIds(db, ticketIds);
@@ -388,14 +368,11 @@ async function listAnalyticsTicketsByKind(db, orgId, range, kind, limit = 100, o
         const codes = [];
 
         if (kind === 'blockers') {
-            const waiveAckBlockers = isRenewalEnquiryStatus(row) && renewalAckWaivers;
-            if (!waiveAckBlockers) {
-                for (const op of opRows) {
-                    const code = op.status_code != null ? String(op.status_code).trim() : '';
-                    if (ACK_BLOCKING_OPERATOR_CODES.includes(code)) {
-                        include = true;
-                        if (!codes.includes(code)) codes.push(code);
-                    }
+            for (const op of opRows) {
+                const code = op.status_code != null ? String(op.status_code).trim() : '';
+                if (ACK_BLOCKING_OPERATOR_CODES.includes(code)) {
+                    include = true;
+                    if (!codes.includes(code)) codes.push(code);
                 }
             }
         } else if (kind === 'pending-utility') {
@@ -406,7 +383,7 @@ async function listAnalyticsTicketsByKind(db, orgId, range, kind, limit = 100, o
                     if (!codes.includes(code)) codes.push(code);
                 }
             }
-            if (ticketPendingByCountRule(row, renewalAckWaivers)) include = true;
+            if (ticketPendingByCountRule(row)) include = true;
         } else if (kind === 'late') {
             for (const op of opRows) {
                 const code = op.status_code != null ? String(op.status_code).trim() : '';

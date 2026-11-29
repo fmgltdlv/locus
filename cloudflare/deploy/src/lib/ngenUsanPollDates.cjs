@@ -47,7 +47,7 @@ async function getPacwebPollDateRangeYmd(db) {
     const last = await getAppKv(db, KEYS.LAST_PACWEB_POLL_AT);
     const todayYmd = pacificYmd(new Date());
     if (!last || !String(last).trim()) {
-        const days = Math.max(1, parseInt(process.env.PAC_ENRICHMENT_DAYS_BACK || '120', 10) || 120);
+        const days = Math.max(1, parseInt(process.env.PAC_ENRICHMENT_DAYS_BACK || '90', 10) || 90);
         const fromYmd = subtractCalendarDaysYmd(todayYmd, days);
         return { fromYmd, toYmd: todayYmd, usedFullRangeFallback: true };
     }
@@ -173,7 +173,7 @@ async function getNgenSearchPacificYmdRangeForPoll(db, opts) {
     const earliestAllowedYmd = subtractCalendarDaysYmd(todayYmd, maxLookback);
 
     if (fs || lr) {
-        const d = Math.max(1, Math.min(maxLookback, Number(opts.settingsDaysBack) || 1));
+        const d = Math.max(1, Math.min(90, Number(opts.settingsDaysBack) || 1));
         let fromYmd = subtractCalendarDaysYmd(todayYmd, d);
         const openMinYmd = await getEarliestOpenTicketPacificYmd(db, orgId);
         if (openMinYmd && openMinYmd < fromYmd) fromYmd = openMinYmd;

@@ -128,17 +128,16 @@ export async function runPacwebPollCore(req, opts) {
 
     const isMyJobsView = req.body && req.body.isMyJobsView === true;
     const settings = await getPacRuntimeSettings(db);
-    const isDevUser = req.user && req.user.role === 'dev';
     const daysBackOverrideRaw =
         req.body && req.body.daysBackOverride != null ? parseInt(String(req.body.daysBackOverride), 10) : null;
     const daysBackOverride =
         daysBackOverrideRaw != null && Number.isFinite(daysBackOverrideRaw)
-            ? clampDaysBack(daysBackOverrideRaw, { dev: isDevUser })
+            ? clampDaysBack(daysBackOverrideRaw)
             : null;
     const effectiveDaysBack =
         daysBackOverride != null
             ? daysBackOverride
-            : clampDaysBack(settings.daysBack, { dev: isDevUser }) ?? settings.daysBack;
+            : clampDaysBack(settings.daysBack) ?? settings.daysBack;
 
     const fullSync = req.body && req.body.fullSync === true;
     const syncMode = req.body && req.body.syncMode != null ? String(req.body.syncMode).trim().toLowerCase() : '';
@@ -218,10 +217,7 @@ export async function runPacwebPollCore(req, opts) {
         100,
         Math.max(1, parseInt(String(process.env.NGEN_SEARCH_MAX_PAGES || '20'), 10) || 20)
     );
-    const maxSearchPages =
-        fullRange && effectiveDaysBack > 90
-            ? Math.min(100, Math.max(maxSearchPagesDefault, Math.ceil(effectiveDaysBack / 10)))
-            : maxSearchPagesDefault;
+    const maxSearchPages = maxSearchPagesDefault;
 
     const listFpCacheEnabled = process.env.NGEN_USAN_LIST_FP_CACHE !== '0';
     const hubFpMapPromise = listFpCacheEnabled ? getUsanListSearchFingerprintMap(db, orgId) : Promise.resolve({});
@@ -843,7 +839,7 @@ export function registerTicketsPollRoutes(tickets: TicketsApp) {
                       r.ticket,
                       ackMap,
                       'owner',
-                      { renewalAckWaivers: workflowCtx.renewalAckWaivers, expiringSoonDays: workflowCtx.expiringSoonDays }
+                      { expiringSoonDays: workflowCtx.expiringSoonDays }
                   );
                   (r.ticket as Record<string, unknown>).expiringSoonDays = workflowCtx.expiringSoonDays;
                   attachWorkflowAckToSummaryTicket(r.ticket, ackMap);

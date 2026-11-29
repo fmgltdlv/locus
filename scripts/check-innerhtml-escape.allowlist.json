@@ -1,11 +1,11 @@
 {
   "_comment": "Pre-existing innerHTML assignments reviewed at Phase 4 baseline. New assignments must use escape helpers or add a line here with justification.",
   "entries": [
-    "frontend/js/admin/admin-bootstrap.js:49",
-    "frontend/js/admin/admin-core.js:443",
-    "frontend/js/admin/admin-core.js:448",
-    "frontend/js/admin/admin-core.js:455",
-    "frontend/js/admin/admin-core.js:462",
+    "frontend/js/admin/admin-bootstrap.js:56",
+    "frontend/js/admin/admin-core.js:350",
+    "frontend/js/admin/admin-core.js:355",
+    "frontend/js/admin/admin-core.js:362",
+    "frontend/js/admin/admin-core.js:369",
     "frontend/js/admin/admin-data.js:14",
     "frontend/js/admin/admin-data.js:156",
     "frontend/js/admin/admin-data.js:164",

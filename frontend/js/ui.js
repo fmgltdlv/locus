@@ -6,6 +6,40 @@ const APP_UI_THEMES = ['default'];
 /** Profile text size steps (must match index.html #profileFontSize and app-themes.css data-font-scale). */
 const APP_FONT_SCALES = ['compact', 'default', 'large', 'max'];
 
+/** Full list sync lookback cap in user Settings (calendar days). */
+const USAN_SYNC_MAX_DAYS_BACK = 90;
+
+function clampUsanSyncDaysBack(raw) {
+    const n = parseInt(String(raw), 10);
+    if (!Number.isFinite(n)) return USAN_SYNC_MAX_DAYS_BACK;
+    return Math.min(USAN_SYNC_MAX_DAYS_BACK, Math.max(1, n));
+}
+
+function canShowSettingsUsanSync() {
+    if (window.CORE_PRODUCT === true) return false;
+    if (!window.authModule || !window.authModule.isAuthenticated()) return false;
+    if (typeof window.isCurrentOrgPublicCatalogViewer === 'function' && window.isCurrentOrgPublicCatalogViewer()) {
+        return false;
+    }
+    if (window.authModule.isDev && window.authModule.isDev()) return true;
+    if (window.authModule.isAdmin && window.authModule.isAdmin()) return true;
+    return false;
+}
+
+function syncSettingsUsanSyncSection() {
+    const section = document.getElementById('settingsUsanSyncSection');
+    if (!section) return;
+    const show = canShowSettingsUsanSync();
+    section.hidden = !show;
+}
+
+function readSettingsUsanSyncDaysBack(profileData) {
+    const el = document.getElementById('settingsUsanSyncDaysBack');
+    if (el && String(el.value || '').trim() !== '') return clampUsanSyncDaysBack(el.value);
+    if (profileData && profileData.usanSyncDaysBack != null) return clampUsanSyncDaysBack(profileData.usanSyncDaysBack);
+    return USAN_SYNC_MAX_DAYS_BACK;
+}
+
 /** Loader variant per UI theme (must match styles/partials/_12-loading-indicators.css). */
 const THEME_LOADER_MAP = {
     default: 'arc'
@@ -549,6 +583,7 @@ function openSettings(tab) {
 
     loadProfile();
     loadSettings();
+    syncSettingsUsanSyncSection();
     switchSettingsTab(tab || 'profile');
     setProfilePasswordFieldsAutofillActive(true);
 
@@ -860,6 +895,7 @@ async function saveSettings() {
             ticketDetailDefaultTab: normalizeTicketDetailDefaultTab(
                 document.getElementById('settingsTicketDetailDefaultTab')?.value
             ),
+            usanSyncDaysBack: readSettingsUsanSyncDaysBack(existingProfile),
             showTooltips: document.getElementById('settingsShowTooltips')?.checked || false,
             enableAnimations: document.getElementById('settingsEnableAnimations')?.checked || false,
             showMeasureDisplay: document.getElementById('settingsShowMeasureDisplay')?.checked || false,
@@ -1376,6 +1412,12 @@ function loadSettings() {
             ticketHubDetailMobileHeight.value = getTicketHubDetailMobileHeightPreference(profileData);
         }
 
+        const usanSyncDaysBack = document.getElementById('settingsUsanSyncDaysBack');
+        if (usanSyncDaysBack) {
+            usanSyncDaysBack.value = String(clampUsanSyncDaysBack(profileData.usanSyncDaysBack));
+        }
+        syncSettingsUsanSyncSection();
+
         // Set application settings
         const showTooltips = document.getElementById('settingsShowTooltips');
         const enableAnimations = document.getElementById('settingsEnableAnimations');
@@ -1452,6 +1494,110 @@ window.getUserProfile = getUserProfile;
 window.getTicketDrawOverlayMode = getTicketDrawOverlayMode;
 window.applyTopBarTitle = applyTopBarTitle;
 window.applyProfilePreferences = applyProfilePreferences;
+async function runSettingsUsanFullSync() {
+    if (!canShowSettingsUsanSync()) return;
+    const orgId = window.authModule && typeof window.authModule.getCurrentOrganizationId === 'function'
+        ? window.authModule.getCurrentOrganizationId()
+        : null;
+    if (orgId == null) {
+        if (typeof window.appAlert === 'function') {
+            await window.appAlert('Full list sync needs a current organization on your account.');
+        }
+        return;
+    }
+    const btn = document.getElementById('settingsUsanSyncRunBtn');
+    const statusEl = document.getElementById('settingsUsanSyncStatus');
+    const daysBackOverride = clampUsanSyncDaysBack(readSettingsUsanSyncDaysBack());
+    if (btn) {
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+    }
+    if (statusEl) {
+        statusEl.hidden = false;
+        statusEl.textContent = 'Checking changed tickets...';
+    }
+    try {
+        let data;
+        if (window.authModule && typeof window.authModule.usanPollStream === 'function') {
+            data = await window.authModule.usanPollStream(
+                'tickets/usan-poll',
+                { organizationId: orgId, fullSync: true, syncMode: 'list', daysBackOverride: daysBackOverride },
+                function (evt) {
+                    if (!statusEl) return;
+                    const pct = evt && evt.percent != null ? Number(evt.percent) : null;
+                    const phase = evt && evt.phase ? String(evt.phase) : '';
+                    if (phase === 'search') {
+                        statusEl.textContent = 'Search complete.';
+                        return;
+                    }
+                    if (phase === 'check') {
+                        statusEl.textContent = 'Checking changed tickets...';
+                        return;
+                    }
+                    const phaseLabel =
+                        phase === 'provider'
+                            ? 'Resolving external details'
+                            : phase === 'import'
+                              ? 'Writing changed tickets'
+                              : 'Running list sync';
+                    if (pct != null && Number.isFinite(pct)) {
+                        statusEl.textContent = phaseLabel + '… ' + Math.max(0, Math.min(100, Math.round(pct))) + '%';
+                    } else {
+                        statusEl.textContent = phaseLabel + '…';
+                    }
+                }
+            );
+        } else {
+            data = await window.authModule.apiRequest('tickets/usan-poll', {
+                method: 'POST',
+                body: JSON.stringify({
+                    organizationId: orgId,
+                    fullSync: true,
+                    syncMode: 'list',
+                    daysBackOverride: daysBackOverride
+                })
+            });
+        }
+        if (data && data.skipped === true) {
+            const msg =
+                data.reason === 'no_master_account'
+                    ? 'Add a USAN master account in Provider Accounts to sync tickets.'
+                    : 'Sync skipped (' + (data.reason || 'unknown') + ').';
+            if (statusEl) statusEl.textContent = msg;
+            if (typeof window.appAlert === 'function') await window.appAlert(msg);
+            return;
+        }
+        const imported = data && data.importedCount != null ? Number(data.importedCount) : 0;
+        const fromDate = data && data.fromDate ? String(data.fromDate) : '';
+        const toDate = data && data.toDate ? String(data.toDate) : '';
+        const rangeText = fromDate && toDate ? ' Window: ' + fromDate + ' to ' + toDate + '.' : '';
+        if (statusEl) statusEl.textContent = 'Completed.' + rangeText + ' Imported ' + imported + ' new ticket(s).';
+        if (typeof window.appAlert === 'function') {
+            await window.appAlert('Full list sync finished. Imported ' + imported + ' new ticket(s).' + rangeText);
+        }
+        const tm = window.ticketsModule;
+        if (tm && typeof tm.loadTicketsForCurrentOrg === 'function') {
+            await tm.loadTicketsForCurrentOrg({ forceRefresh: true });
+        }
+        if (tm && typeof tm.loadHubTicketSliceForCurrentFilters === 'function') {
+            await tm.loadHubTicketSliceForCurrentFilters({ pageDirection: 'first', forceRefresh: true });
+        }
+    } catch (e) {
+        const msg = e && e.message ? e.message : String(e);
+        if (statusEl) {
+            statusEl.hidden = false;
+            statusEl.textContent = msg;
+        }
+        if (typeof window.appAlert === 'function') await window.appAlert(msg);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+        }
+    }
+}
+
+window.runSettingsUsanFullSync = runSettingsUsanFullSync;
 window.updateProfileOrgRoleDisplay = updateProfileOrgRoleDisplay;
 window.getTicketDetailDefaultTabPreference = getTicketDetailDefaultTabPreference;
 window.getTicketPopupMobileHeightPreference = getTicketPopupMobileHeightPreference;

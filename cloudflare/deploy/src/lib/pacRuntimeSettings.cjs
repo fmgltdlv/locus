@@ -10,8 +10,8 @@ const KEYS = {
     PACWEB_POLL_MAX_NEW: 'pacweb_poll_max_new',
     PAC_ENRICHMENT_DAYS_BACK: 'pac_enrichment_days_back',
 };
-/** Default / non-dev cap for persisted full-sync window. */
-const MAX_DAYS_BACK = 120;
+/** Cap for persisted / user-facing full-sync window. */
+const MAX_DAYS_BACK = 90;
 
 function envSearchDateOption() {
     const raw = String(process.env.PAC_SEARCH_DATE_OPTION || '').trim().toLowerCase();
@@ -24,19 +24,17 @@ function envMaxPoll() {
 }
 
 function envDaysBack() {
-    return Math.min(MAX_DAYS_BACK, Math.max(1, parseInt(process.env.PAC_ENRICHMENT_DAYS_BACK || '120', 10) || 120));
+    return Math.min(MAX_DAYS_BACK, Math.max(1, parseInt(process.env.PAC_ENRICHMENT_DAYS_BACK || '90', 10) || 90));
 }
 
 /**
  * @param {number|string|null|undefined} n
- * @param {{ dev?: boolean }} [opts] When `dev` is true, allow up to {@link getUsanListLookbackMaxDays}.
  * @returns {number|null}
  */
-function clampDaysBack(n, opts) {
+function clampDaysBack(n) {
     const raw = parseInt(String(n), 10);
     if (!Number.isFinite(raw)) return null;
-    const max = opts && opts.dev ? getUsanListLookbackMaxDays() : MAX_DAYS_BACK;
-    return Math.min(max, Math.max(1, raw));
+    return Math.min(MAX_DAYS_BACK, Math.max(1, raw));
 }
 
 /**
@@ -64,7 +62,7 @@ async function getPacRuntimeSettings(db) {
     let daysBack = envDaysBack();
     const d = map.get(KEYS.PAC_ENRICHMENT_DAYS_BACK);
     if (d != null && String(d).trim() !== '') {
-        const clamped = clampDaysBack(d, { dev: true });
+        const clamped = clampDaysBack(d);
         if (clamped != null) daysBack = clamped;
     }
 
@@ -74,9 +72,8 @@ async function getPacRuntimeSettings(db) {
 /**
  * @param {import('sqlite3').Database} db
  * @param {{ searchDateOption?: string, maxPoll?: number, daysBack?: number }} partial
- * @param {{ dev?: boolean }} [opts]
  */
-async function setPacRuntimeSettings(db, partial, opts) {
+async function setPacRuntimeSettings(db, partial) {
     const upsert = async (key, value) => {
         await setAppKv(db, key, value);
     };
@@ -93,7 +90,7 @@ async function setPacRuntimeSettings(db, partial, opts) {
         }
     }
     if (partial.daysBack != null) {
-        const clamped = clampDaysBack(partial.daysBack, opts);
+        const clamped = clampDaysBack(partial.daysBack);
         if (clamped != null) {
             await upsert(KEYS.PAC_ENRICHMENT_DAYS_BACK, String(clamped));
         }

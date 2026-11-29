@@ -33,8 +33,6 @@ export type Env = {
   AUTH_UPSTREAM_URL?: string;
   /** Login path on the other app. Default `/api/auth/login`. */
   AUTH_UPSTREAM_LOGIN_PATH?: string;
-  PASSWORD_RESET_SECRET?: string;
-  PASSWORD_RESET_ORIGIN?: string;
   /** User-facing support address in API error copy and SECURITY.md. */
   SUPPORT_EMAIL?: string;
   /** From address for transactional mail (must match [[send_email]] allowed_sender_addresses). */
@@ -44,32 +42,23 @@ export type Env = {
    * Omit or set invalid value to use the Worker default (7d).
    */
   JWT_EXPIRY?: string;
-  /** Optional: explicit public catalog org id (defaults to is_public_catalog = 1 row) */
-  PUBLIC_CATALOG_ORG_ID?: string;
-  /** @deprecated D1 credential encryption; unused after env-only nGen login. */
-  NGEN_CREDENTIALS_KEY?: string;
-  NGEN_CREDENTIALS_KEY_OLD?: string;
-  NGEN_CREDENTIAL_REPACK_SECRET?: string;
-  /** Public API origin. Signup verify links use this. Repack falls back here only if CREDENTIAL_REPACK_ORIGIN is unset. */
-  WORKER_ORIGIN?: string;
-  /** workers.dev origin for the post-deploy repack POST. Not read by request handlers. */
-  CREDENTIAL_REPACK_ORIGIN?: string;
   /** nGen / USAN service login (Worker secrets). */
   USAN_SERVICE_USERNAME?: string;
   USAN_SERVICE_PASSWORD?: string;
-  USAN_POLL_CREDENTIALS_MODE?: string;
   /** Throttle nGen EnquirySearch calls during list poll (ms). */
   USAN_POLL_NGEN_THROTTLE_MS?: string;
   NGEN_USER?: string;
   NGEN_PASS?: string;
   USAN_USER?: string;
   USAN_PASS?: string;
-  /** Nightly nGen list sync hub org (preferred). */
-  USAN_SCHEDULE_ORG_ID?: string;
-  USAN_SCHEDULE_USER_ID?: string;
   PAC_SEARCH_DATE_OPTION?: string;
   PACWEB_POLL_MAX_NEW?: string;
   PAC_ENRICHMENT_DAYS_BACK?: string;
+  /** Global workflow acknowledgement (comma-separated codes). */
+  WORKFLOW_NOT_READY_CODES?: string;
+  WORKFLOW_ACTION_REQUIRED_CODES?: string;
+  WORKFLOW_ACK_BLOCKING_CODES?: string;
+  WORKFLOW_EXPIRING_SOON_DAYS?: string;
   NGEN_ACCESS_TOKEN_CACHE?: string;
   NGEN_ACCESS_TOKEN_CACHE_TTL_MS?: string;
   /** Deployment environment marker. Use "production" for deployed Workers. */

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Deploy staging Worker: pending migrations, deploy, credential repack. */
+/** Deploy staging Worker. */
 import { execSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

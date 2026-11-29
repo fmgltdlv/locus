@@ -231,7 +231,7 @@ export function registerTicketsListRoutes(tickets: TicketsApp) {
                   const getWorkflowContextForOrg = async (ownerOrgId) => {
                       const id = ownerOrgId != null ? Number(ownerOrgId) : NaN;
                       if (!Number.isFinite(id)) {
-                          return { ackMap: buildWorkflowAckMapFromDbRows([]), renewalAckWaivers: false, expiringSoonDays: 5 };
+                          return { ackMap: buildWorkflowAckMapFromDbRows([]), expiringSoonDays: 5 };
                       }
                       if (!workflowContextByOrgId.has(id)) {
                           workflowContextByOrgId.set(id, loadWorkflowAckContextForOrg(db, id));
@@ -351,7 +351,7 @@ export function registerTicketsListRoutes(tickets: TicketsApp) {
                   const getWorkflowContextForOrg = async (ownerOrgId) => {
                       const id = ownerOrgId != null ? Number(ownerOrgId) : NaN;
                       if (!Number.isFinite(id)) {
-                          return { ackMap: buildWorkflowAckMapFromDbRows([]), renewalAckWaivers: false, expiringSoonDays: 5 };
+                          return { ackMap: buildWorkflowAckMapFromDbRows([]), expiringSoonDays: 5 };
                       }
                       if (!workflowContextByOrgId.has(id)) {
                           workflowContextByOrgId.set(id, loadWorkflowAckContextForOrg(db, id));

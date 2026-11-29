@@ -766,13 +766,12 @@ export async function loadWorkflowAckMapForOrg(db, orgId) {
     return ctx.ackMap;
 }
 
-/** Per-org workflow ack map + RNEW waiver / expiring-soon policy for status computation. */
+/** Per-org workflow ack map + expiring-soon / operator-code policy for status computation. */
 export async function loadWorkflowAckContextForOrg(db, orgId) {
     const id = orgId != null ? Number(orgId) : NaN;
     if (!Number.isFinite(id)) {
         return {
             ackMap: buildWorkflowAckMapFromDbRows([]),
-            renewalAckWaivers: false,
             expiringSoonDays: DEFAULT_EXPIRING_SOON_DAYS,
         };
     }
@@ -783,7 +782,6 @@ export async function loadWorkflowAckContextForOrg(db, orgId) {
     const policy = getWorkflowAckCompliancePolicy(orgRow);
     return {
         ackMap: buildWorkflowAckMapFromDbRows(arows),
-        renewalAckWaivers: policy.renewalAckWaivers === true,
         expiringSoonDays: policy.expiringSoonDays,
         notReadyCodes: policy.notReadyCodes,
         actionRequiredCodes: policy.actionRequiredCodes,
@@ -793,10 +791,9 @@ export async function loadWorkflowAckContextForOrg(db, orgId) {
 
 export function workflowStatusOptionsFromContext(ctx) {
     if (!ctx || typeof ctx !== 'object') {
-        return { renewalAckWaivers: false, expiringSoonDays: DEFAULT_EXPIRING_SOON_DAYS };
+        return { expiringSoonDays: DEFAULT_EXPIRING_SOON_DAYS };
     }
     return {
-        renewalAckWaivers: ctx.renewalAckWaivers === true,
         expiringSoonDays: ctx.expiringSoonDays,
         notReadyCodes: ctx.notReadyCodes,
         actionRequiredCodes: ctx.actionRequiredCodes,

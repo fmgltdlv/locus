@@ -43,9 +43,6 @@ run_worker_first = true
 [env.core.vars]
 APP_ENV = "core"
 JWT_EXPIRY = "7d"
-AUTH_UPSTREAM_URL = ""
-AUTH_UPSTREAM_LOGIN_PATH = "/api/auth/login"
-PASSWORD_RESET_ORIGIN = "https://core.ayowerks.com"
 CORS_ORIGINS = "https://core.ayowerks.com,https://corebe.ayowerks.com"
 USAN_POLL_NGEN_THROTTLE_MS = "10"
 NGEN_USAN_LIST_FP_CACHE = "1"
@@ -56,7 +53,6 @@ COOPERATIVE_LOCK_MS = "900000"
 TICKET_DETAIL_COOP_LOCK_MS = "120000"
 ENABLE_TICKET_RENEWAL = "1"
 GEOCODING_BIAS_BBOX = "-120.006,35.002,-114.04,42.002"
-WORKER_ORIGIN = "https://core.ayowerks.com"
 
 [[env.core.workflows]]
 name = "submit-job-core"

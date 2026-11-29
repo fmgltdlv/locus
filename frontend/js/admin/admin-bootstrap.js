@@ -44,9 +44,6 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (window.CORE_PRODUCT !== true) {
             tabOpts.push({ v: 'publicSharing', l: 'Public sharing' });
         }
-        tabOpts.push(
-            { v: 'workflow', l: 'Workflow' }
-        );
         if (isDev) {
             if (window.CORE_PRODUCT !== true) {
                 tabOpts.push({ v: 'serviceRequests', l: 'Service Requests' });
@@ -55,7 +52,6 @@ document.addEventListener('DOMContentLoaded', async function() {
             if (window.CORE_PRODUCT !== true) {
                 tabOpts.push({ v: 'aerialCatalog', l: 'Aerial catalog' });
             }
-            tabOpts.push({ v: 'appSettings', l: 'App Settings' });
         }
         adminTabSelect.innerHTML = tabOpts
             .map(function (o) {
@@ -112,7 +108,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
     await loadOrganizations();
     switchTab(getDefaultAdminTab(), null);
-    syncUsanSettingsAccessUi();
     refreshAdminTabBadges();
 
     if (window.userActivity && typeof window.userActivity.onResume === 'function') {
@@ -151,12 +146,6 @@ window.saveSharedServiceAccount = saveSharedServiceAccount;
 window.deleteSharedServiceAccount = deleteSharedServiceAccount;
 window.loadSharedServiceAccount = loadSharedServiceAccount;
 window.refreshAdminTabBadges = refreshAdminTabBadges;
-window.loadUsanSyncSettings = loadUsanSyncSettings;
-window.saveUsanSyncSettings = saveUsanSyncSettings;
-window.runAdminUsanFullSync = runAdminUsanFullSync;
-window.loadPacSyncSettings = loadUsanSyncSettings;
-window.savePacSyncSettings = saveUsanSyncSettings;
-window.runAdminPacFullSync = runAdminUsanFullSync;
 window.loadAdminErrors = loadAdminErrors;
 window.viewAdminError = viewAdminError;
 window.closeViewAdminErrorModal = closeViewAdminErrorModal;

@@ -423,7 +423,7 @@
                                 <li><strong>Profile</strong> — Name, phone (used as default contact mobile when creating USAN tickets), email, language (English or Spanish), and your role in the current organization.</li>
                                 <li><strong>Personalization</strong> — Theme and related display preferences.</li>
                                 <li><strong>Map</strong> — Default basemap, units, and default zoom.</li>
-                                <li><strong>Tickets</strong> — Default ticket list filter, which detail tab opens first, and Ticket Hub detail height on mobile.</li>
+                                <li><strong>Tickets</strong> — Default ticket list filter, which detail tab opens first, Ticket Hub detail height on mobile, and (for organization admins) how far list sync looks back, up to 90 days.</li>
                             </ul>
                         </article>
 
@@ -732,6 +732,20 @@
                             </select>
                             <p class="app-profile-hint">Height of the Ticket Hub detail sheet when you tap a ticket row on mobile.</p>
                         </div>
+                        </section>
+                        <section class="settings-card" id="settingsUsanSyncSection" hidden>
+                            <div class="profile-section-title">External list sync</div>
+                            <div class="form-group">
+                                <label class="form-label" for="settingsUsanSyncDaysBack">Days back</label>
+                                <input type="number" id="settingsUsanSyncDaysBack" class="form-input" min="1" max="90" step="1" value="90" />
+                                <p class="app-profile-hint">How far a full list sync looks for new tickets. Maximum 90 days. Open tickets already in the hub are still refreshed even if they are older.</p>
+                            </div>
+                            <div class="form-group">
+                                <button type="button" class="profile-button profile-button-primary settings-full-width-btn" id="settingsUsanSyncRunBtn" onclick="runSettingsUsanFullSync()">
+                                    Run full list sync
+                                </button>
+                                <p id="settingsUsanSyncStatus" class="app-profile-hint" style="margin-top: 0.5rem;" hidden></p>
+                            </div>
                         </section>
                     </div>
             </div>

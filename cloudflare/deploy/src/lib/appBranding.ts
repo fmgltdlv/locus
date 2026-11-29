@@ -18,12 +18,9 @@ export function supportContactPhrase(env?: Env | null): string {
   return `Contact ${supportEmail(env)} if you need help.`;
 }
 
-/** UI origin for signup/password-reset deep links (PASSWORD_RESET_ORIGIN). */
-export function appFrontendOrigin(env: Env): string {
-  const raw = String(env.PASSWORD_RESET_ORIGIN || "").trim().replace(/\/+$/, "");
-  if (!raw) return DEFAULT_APP_ORIGIN;
-  if (/\.html$/i.test(raw)) return raw.replace(/\/[^/]+\.html$/i, "");
-  return raw;
+/** UI origin for leftover signup/password-reset deep links (unmounted). */
+export function appFrontendOrigin(_env: Env): string {
+  return DEFAULT_APP_ORIGIN;
 }
 
 export function signupPagePath(env: Env): string {

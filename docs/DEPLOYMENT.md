@@ -6,7 +6,7 @@ The legacy **Node `backend/`** tree was **removed from this repository** to avoi
 
 Before publishing this repo publicly, see [PUBLIC_RELEASE.md](PUBLIC_RELEASE.md).
 
-Set **`SUPPORT_EMAIL`**, **`TRANSACTIONAL_FROM_EMAIL`**, **`PASSWORD_RESET_ORIGIN`**, and **`CORS_ORIGINS`** in `wrangler.toml` (see `wrangler.toml.example`). For frontend CSP, pass your API/UI origins when building: `CSP_DEPLOYMENT_ORIGINS=https://api.example.com,https://app.example.com npm run build` in `frontend/`.
+Set **`SUPPORT_EMAIL`**, **`TRANSACTIONAL_FROM_EMAIL`**, and **`CORS_ORIGINS`** in `wrangler.toml` (see `wrangler.toml.example`). For frontend CSP, pass your API/UI origins when building: `CSP_DEPLOYMENT_ORIGINS=https://api.example.com,https://app.example.com npm run build` in `frontend/`.
 
 ## Table of contents
 
@@ -88,7 +88,7 @@ npm run deploy
 **Secrets and config**
 
 - Non-secret defaults: `[vars]` in `wrangler.toml` (e.g. `JWT_SECRET` for dev only — override in production).
-- Secrets: `npx wrangler secret put JWT_SECRET` (and `USAN_SERVICE_*`, `NGEN_*`, etc. as needed).
+- Secrets: `npx wrangler secret put JWT_SECRET` (and `USAN_SERVICE_USERNAME` / `USAN_SERVICE_PASSWORD` as needed).
 - Local overrides: `.dev.vars` in `cloudflare/deploy/` (gitignored), same keys as Worker env.
 - `JWT_EXPIRY` defaults to `7d` when unset or invalid. Use compact `jose` durations like `12h`, `24h`, or `7d`.
 - `**ENABLE_TICKET_RENEWAL`** — when set to `**1**`, enables USAN ticket actions for **organization admins** (and dev): **Ticket Hub → Renew selected** asks fresh paint vs renew — **No** uses renew preview (`POST /api/tickets/renew/preview` + `submit-jobs` `operation: renew`); **Yes** runs bulk remark (`submit-jobs` `operation: remark`, up to **25** items, shared default note with optional per-ticket overrides). **Map popup → Remark** remains available for a single ticket (`canBeRemark` must be true). Also enables **Create ticket** wizard submit (`POST /api/tickets/create`), and **auto-clone** on renew when neither `**canBeRenewal`** nor `**canBeRemark**` (submitted as a new locate; **one account password per batch** when any selected ticket needs clone). The map app reads the same switch from `**GET /api/public-config`** as `enableTicketRenewal` (no secret). Defaults to off if unset. **Batch cap:** up to **25** tickets per renew or remark job (server constant). **Dry run:** send JSON `**"dryRun": true`** (or `**"1"**`) in POST bodies to build payloads and call computed dates without submitting to nGen — optional safety for first deploys. **After a successful submit**, new enquiries are **not** imported immediately; they appear after the normal **USAN list poll** path. Poll lookback is controlled separately (e.g. `PAC_ENRICHMENT_DAYS_BACK`, `USAN_LIST_MAX_DAYS_BACK`, `pac_enrichment_days_back` in KV); tuning those affects more than renewals—see Worker libs `pacRuntimeSettings` / `ngenUsanPollDates` and ops notes before narrowing windows.
@@ -106,21 +106,7 @@ Several abuse controls live in the Cloudflare dashboard rather than this reposit
   - **Allowed URLs:** your production UI origin (for example `https://app.example.com/*`), and local dev (`http://localhost:*`, `http://127.0.0.1:*`) if you use Mapbox Hybrid locally.
   - Rotate the token if it was ever committed without URL restrictions.
 
-**PAC/nGen master passwords (D1 `organization_pacweb_accounts.password_encrypted`)**
-
-- `**NGEN_CREDENTIALS_KEY`** — AES-GCM key material for stored USAN/PAC “master” passwords. **Production:** use `wrangler secret put NGEN_CREDENTIALS_KEY` (do not commit real values). **Beta:** the team may keep placeholders or test values in `[vars]` for speed — **before real customers**, switch to Secrets and remove/secrets-rotate anything that touched git.
-- `**NGEN_CREDENTIALS_KEY_OLD`** — optional; set to the **previous** primary **only** during key rotation. After running bulk repack (below), remove it from Worker env.
-- `**NGEN_CREDENTIAL_REPACK_SECRET`** — protects the internal bulk repack endpoint. Set in `[vars]` or as a secret; must match the request header.
-- **Bulk repack after deploy:** `npm run deploy` runs remote D1 migrations, then `wrangler deploy`, then automatically calls `POST /api/internal/credential-repack-masters` via `scripts/post-deploy-credential-repack.mjs`. The endpoint no-ops when the KV fingerprint already matches `NGEN_CREDENTIALS_KEY` (safe every deploy). The script posts to **`CREDENTIAL_REPACK_ORIGIN`** (the `*.workers.dev` host), not **`WORKER_ORIGIN`**. The public custom domain sits behind the zone security rules, which block Workers Builds with an HTML 403 before the Worker runs. Manual curl (same host the script uses):
-
-```bash
-curl -sS -X POST "$CREDENTIAL_REPACK_ORIGIN/api/internal/credential-repack-masters" \
-  -H "X-Ngen-Credential-Repack-Secret: $NGEN_CREDENTIAL_REPACK_SECRET"
-```
-
-- **Deploy / CI env (build machine):** **`CREDENTIAL_REPACK_ORIGIN`** and **`NGEN_CREDENTIAL_REPACK_SECRET`** are read from `wrangler.toml` `[vars]` when they are not already in the environment. **`WORKER_ORIGIN`** stays the public API host (signup verify links) and is only a fallback for the repack POST. You can still set both in Cloudflare Workers Builds **Build variables and secrets**, or export them before `npm run deploy` locally. If the repack secret is unset, the post-deploy step is skipped with a warning. Set **`SKIP_CREDENTIAL_REPACK=1`** to skip (e.g. branch preview uploads that use `wrangler versions upload` only). Use a `*.workers.dev` host from your Cloudflare account for `CREDENTIAL_REPACK_ORIGIN` (see `wrangler.toml.example`).
-
-- **Order of operations (first time / migrating off JWT-derived ciphertext):** set `NGEN_CREDENTIALS_KEY` → deploy → call repack (or use per-account `reencrypt-password` in Admin) → optional `wrangler secret put JWT_SECRET` later (invalidates sessions only).
+nGen poll/login uses Worker secrets **`USAN_SERVICE_USERNAME`** and **`USAN_SERVICE_PASSWORD`** (optional aliases `NGEN_USER` / `NGEN_PASS`). There is no D1 master-password encrypt/repack step.
 
 **Custom domain:** Dashboard → Workers & Pages → your worker → Triggers → Custom Domains.
 
@@ -135,11 +121,11 @@ Use these when the repository is connected to a **Cloudflare Worker** (Workers B
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Root directory**                       | `cloudflare/deploy`                                                                                                                                                                                                                                               |
 | **Build command (optional)**             | Leave empty. This project has no `npm run build` for the API; **Wrangler bundles** `src/index.ts` at **deploy** time. Optional CI gate: `npm run typecheck`.                                                                                                      |
-| **Deploy command**                       | `npm run deploy` (runs remote D1 migrations, then `wrangler deploy` + post-deploy credential repack; or `npx wrangler deploy` alone to skip migrations and repack)                                                                                                                                        |
+| **Deploy command**                       | `npm run deploy` (`wrangler deploy`)                                                                                                                                                                                                 |
 | **Non-production branch deploy command** | `npx wrangler versions upload` (default) for branch/PR preview uploads                                                                                                                                                                                            |
 | **Install step**                         | There is no separate “install command” in the UI. **Dependencies install automatically** in the root directory before the build step. If you set **Root directory** to `cloudflare/deploy`, `npm install` runs there (including `postinstall` / `patch-package`). |
 | **API token**                            | Default (auto-generated) is usually enough unless you use a custom token.                                                                                                                                                                                         |
-| **Build variables and secrets**          | Optional. Repack reads **`CREDENTIAL_REPACK_ORIGIN`** (`*.workers.dev`) and **`NGEN_CREDENTIAL_REPACK_SECRET`** from `wrangler.toml` when the build environment does not set them. Do not point the repack POST at the public custom domain; zone security blocks Workers Builds. **`WORKER_ORIGIN`** remains the public API host. **Runtime** secrets (`JWT_SECRET`, `USAN_SERVICE_*`, `NGEN_*`, etc.) belong under the Worker’s **Settings → Variables & secrets** (or `wrangler secret` / `[vars]`). |
+| **Build variables and secrets**          | Optional. Runtime secrets (`JWT_SECRET`, `USAN_SERVICE_*`) belong under the Worker’s **Settings → Variables & secrets** (or `wrangler secret` / `[vars]`). |
 
 
 **Runtime environment (Worker):** D1, R2, and KV are configured in `wrangler.toml` as **bindings**, not as plain “env vars.” Set `**CORS_ORIGINS`** so it includes your **Pages** origin if the UI is on a different host. Use a **strong** `JWT_SECRET` in production (`wrangler secret put JWT_SECRET`); do not ship the dev placeholder. Optional tunables (geocoding, PAC / nGen, timeouts) are read from the Worker environment where needed—see the codebase and the **Secrets and config** list under [Cloudflare: Worker API](#cloudflare-worker-api) above.

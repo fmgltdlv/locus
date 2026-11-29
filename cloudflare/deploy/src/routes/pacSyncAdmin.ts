@@ -2,9 +2,7 @@ import { getDatabase } from "../database.js";
 import { authorizeMiddleware } from "../auth.js";
 import { buildExpressReq } from "../expressCompat.js";
 import {
-  clampDaysBack,
   getPacRuntimeSettings,
-  getUsanListLookbackMaxDays,
   MAX_DAYS_BACK,
   setPacRuntimeSettings,
 } from "../lib/pacRuntimeSettings.cjs";
@@ -18,12 +16,11 @@ import { createAppError, honoAppErrorResponse } from "../lib/appErrors.cjs";
 async function getSyncSettings(c) {
   try {
     const req = buildExpressReq(c);
-    const isDev = !!(req.user && req.user.role === "dev");
     const db = getDatabase();
     const s = await getPacRuntimeSettings(db);
     return c.json({
       daysBack: s.daysBack,
-      maxDaysBack: isDev ? getUsanListLookbackMaxDays() : MAX_DAYS_BACK,
+      maxDaysBack: MAX_DAYS_BACK,
       standardMaxDaysBack: MAX_DAYS_BACK,
     });
   } catch (e) {
@@ -40,22 +37,18 @@ async function getSyncSettings(c) {
 async function putSyncSettings(c) {
   const req = buildExpressReq(c);
   if (!req.user || req.user.role !== "dev") {
-    return c.json({ error: "Only dev can save nGen sync settings." }, 403);
+    return c.json({ error: "Only developers can save the shared sync lookback." }, 403);
   }
   try {
     const db = getDatabase();
-    await setPacRuntimeSettings(
-      db,
-      {
-        daysBack: req.body && req.body.daysBack,
-      },
-      { dev: true }
-    );
+    await setPacRuntimeSettings(db, {
+      daysBack: req.body && req.body.daysBack,
+    });
     const s = await getPacRuntimeSettings(db);
     return c.json({
       ok: true,
       daysBack: s.daysBack,
-      maxDaysBack: getUsanListLookbackMaxDays(),
+      maxDaysBack: MAX_DAYS_BACK,
       standardMaxDaysBack: MAX_DAYS_BACK,
     });
   } catch (e) {

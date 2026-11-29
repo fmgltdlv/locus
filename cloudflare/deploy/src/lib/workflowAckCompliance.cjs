@@ -24,8 +24,6 @@ const MAX_EXPIRING_SOON_DAYS = 15;
 const DEFAULT_POLICY = Object.freeze({
     requiredPhotoCount: 0,
     droneMapMode: 'none',
-    renewalAckWaivers: false,
-    greenResponsesAfterAck: false,
     expiringSoonDays: DEFAULT_EXPIRING_SOON_DAYS,
     notReadyCodes: null,
     actionRequiredCodes: null,
@@ -62,7 +60,7 @@ function normalizeExpiringSoonDays(raw) {
 
 /**
  * @param {Record<string, unknown>|null|undefined} raw
- * @returns {{ requiredPhotoCount: number, droneMapMode: 'none'|'alternative'|'required', renewalAckWaivers: boolean, greenResponsesAfterAck: boolean, expiringSoonDays: number, notReadyCodes: string[]|null, actionRequiredCodes: string[]|null, ackBlockingCodes: string[]|null }}
+ * @returns {{ requiredPhotoCount: number, droneMapMode: 'none'|'alternative'|'required', expiringSoonDays: number, notReadyCodes: string[]|null, actionRequiredCodes: string[]|null, ackBlockingCodes: string[]|null }}
  */
 function normalizeWorkflowAckComplianceSettings(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
@@ -73,8 +71,6 @@ function normalizeWorkflowAckComplianceSettings(raw) {
         // Photo/drone evidence no longer gates workflow; legacy stored values are ignored.
         requiredPhotoCount: 0,
         droneMapMode: 'none',
-        renewalAckWaivers: src.renewalAckWaivers === true,
-        greenResponsesAfterAck: src.greenResponsesAfterAck === true,
         expiringSoonDays: normalizeExpiringSoonDays(src.expiringSoonDays),
         notReadyCodes,
         actionRequiredCodes,
@@ -86,8 +82,6 @@ function isDefaultWorkflowAckCompliancePolicy(normalized) {
     return (
         normalized.requiredPhotoCount === DEFAULT_POLICY.requiredPhotoCount &&
         normalized.droneMapMode === DEFAULT_POLICY.droneMapMode &&
-        !normalized.renewalAckWaivers &&
-        !normalized.greenResponsesAfterAck &&
         normalized.expiringSoonDays === DEFAULT_POLICY.expiringSoonDays &&
         isDefaultOperatorCodeLists(normalized)
     );
@@ -96,10 +90,28 @@ function isDefaultWorkflowAckCompliancePolicy(normalized) {
 /**
  * @param {Record<string, unknown>|null|undefined} orgRow
  */
+/** Explicit Worker env overlay (unset keys are omitted so org/defaults still apply). */
+function envWorkflowAckOverlay() {
+    const overlay = {};
+    const daysRaw = process.env.WORKFLOW_EXPIRING_SOON_DAYS;
+    if (daysRaw != null && String(daysRaw).trim() !== '') overlay.expiringSoonDays = daysRaw;
+    const notReady = process.env.WORKFLOW_NOT_READY_CODES;
+    if (notReady != null && String(notReady).trim() !== '') overlay.notReadyCodes = notReady;
+    const actionRequired = process.env.WORKFLOW_ACTION_REQUIRED_CODES;
+    if (actionRequired != null && String(actionRequired).trim() !== '') overlay.actionRequiredCodes = actionRequired;
+    const ackBlocking = process.env.WORKFLOW_ACK_BLOCKING_CODES;
+    if (ackBlocking != null && String(ackBlocking).trim() !== '') overlay.ackBlockingCodes = ackBlocking;
+    return overlay;
+}
+
 function getWorkflowAckCompliancePolicy(orgRow) {
     const settings = safeParseOrgSettings(orgRow);
     const raw = settings[WORKFLOW_ACK_COMPLIANCE_KEY];
-    return normalizeWorkflowAckComplianceSettings(raw);
+    const merged =
+        raw && typeof raw === 'object'
+            ? { ...raw, ...envWorkflowAckOverlay() }
+            : envWorkflowAckOverlay();
+    return normalizeWorkflowAckComplianceSettings(merged);
 }
 
 /** Operator code lists for workflow status + ack gates (org overrides or defaults). */

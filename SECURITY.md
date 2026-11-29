@@ -12,8 +12,7 @@ We will acknowledge receipt within a few business days when possible.
 
 ## Deployer responsibilities
 
-- Store **`JWT_SECRET`**, **`NGEN_CREDENTIALS_KEY`**, **`NGEN_CREDENTIAL_REPACK_SECRET`**, **`PASSWORD_RESET_SECRET`**, and nGen/USAN service credentials in **Wrangler secrets** or `.dev.vars` — never in git.
-- Use a long random **`NGEN_CREDENTIAL_REPACK_SECRET`** and restrict who can call `POST /api/internal/credential-repack-masters` (shared secret header; see `docs/SECURITY_ROUTE_AUDIT.md`).
+- Store **`JWT_SECRET`** and nGen/USAN service credentials (`USAN_SERVICE_USERNAME` / `USAN_SERVICE_PASSWORD`) in **Wrangler secrets** or `.dev.vars` — never in git.
 - Rotate credentials after any accidental commit or public leak (`docs/SECRET_ROTATION.md`).
 - Run `npm run check:public` before pushing to a public remote.
 

@@ -273,8 +273,8 @@
             '— Tema y preferencias de visualización relacionadas.',
         '— Default basemap, units, and default zoom.':
             '— Mapa base predeterminado, unidades y zoom predeterminado.',
-        '— Default ticket list filter, which detail tab opens first, and Ticket Hub detail height on mobile.':
-            '— Filtro predeterminado de la lista, qué pestaña de detalle se abre primero y altura del detalle del Centro de tickets en móvil.',
+        '— Default ticket list filter, which detail tab opens first, Ticket Hub detail height on mobile, and (for organization admins) how far list sync looks back, up to 90 days.':
+            '— Filtro predeterminado de la lista, qué pestaña de detalle se abre primero, altura del detalle del Centro de tickets en móvil y (para administradores de la organización) hasta cuántos días atrás busca la sincronización, máximo 90.',
         'When you select the Public Data organization, the app focuses on discovering shared content in the current map view rather than a full private Ticket Hub workflow.':
             'Al seleccionar la organización Datos públicos, la app se centra en descubrir contenido compartido en la vista actual del mapa en lugar del flujo completo del Centro de tickets privado.',
         'Use Search to find shared tickets, photos, layers, and aerial imagery in the view.':

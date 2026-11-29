@@ -20,9 +20,7 @@ The Worker serves Ticket Hub + map APIs. With no upstream auth configured, `GET 
 Set with `npx wrangler secret put` (and `--env core` for Core):
 
 - `JWT_SECRET` — signs short-lived hub operator sessions from `GET /api/auth/session` or `POST /api/auth/login`.
-- `AUTH_UPSTREAM_URL` — origin of the other app that owns passwords (leave empty to keep open sessions).
-- `AUTH_UPSTREAM_LOGIN_PATH` — login path on that app (default `/api/auth/login`). Body sent: `{ "email", "password" }`.
-- Optional `AUTH_UPSTREAM` service binding — same-account Worker; used instead of the public URL when set.
+- Optional: `AUTH_UPSTREAM_URL` (or bind `AUTH_UPSTREAM`) plus `AUTH_UPSTREAM_LOGIN_PATH` to require login against another app. Omit both to keep open hub sessions.
 - `USAN_SERVICE_USERNAME` / `USAN_SERVICE_PASSWORD` — nGen service login (aliases `NGEN_USER` / `NGEN_PASS`).
 
 Local: `.dev.vars` in this directory (gitignored). Session minting is the same as production (hub operator token).

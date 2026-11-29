@@ -16,8 +16,8 @@ const KV_FP_KEY = "credential_repack:primary_fp";
 
 const BATCH_LIMIT = 80;
 
-function repackSecretOk(env: Env, headerVal: string | undefined): boolean {
-  const expected = String(env.NGEN_CREDENTIAL_REPACK_SECRET || "").trim();
+function repackSecretOk(_env: Env, headerVal: string | undefined): boolean {
+  const expected = String(process.env.NGEN_CREDENTIAL_REPACK_SECRET || "").trim();
   if (!expected) return false;
   const got = String(headerVal || "").trim();
   try {
@@ -39,7 +39,7 @@ type MasterRow = {
 const credentialRepack = new Hono<{ Bindings: Env }>() as any;
 
 credentialRepack.post("/credential-repack-masters", async (c) => {
-  if (!String(c.env.NGEN_CREDENTIAL_REPACK_SECRET || "").trim()) {
+  if (!String(process.env.NGEN_CREDENTIAL_REPACK_SECRET || "").trim()) {
     return c.json(
       { error: "NGEN_CREDENTIAL_REPACK_SECRET is not configured on the Worker" },
       503

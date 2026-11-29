@@ -55,7 +55,7 @@ npm run check:migrations  # ensure D1 SQL only under cloudflare/deploy/migration
 
    Wrangler prints a URL (often `http://127.0.0.1:8787`). Use that as the API base.
 
-8. **Secrets and non-secret config** — See [DEPLOYMENT.md](DEPLOYMENT.md). For local dev, add a **`.dev.vars`** file in `cloudflare/deploy/` (gitignored) with keys like `JWT_SECRET`, `NGEN_CREDENTIALS_KEY`, `NGEN_CREDENTIAL_REPACK_SECRET`, `USAN_SERVICE_USERNAME`, `USAN_SERVICE_PASSWORD` (match variable names in `wrangler.toml` and the Worker). Production uses `wrangler secret put …`. To test **renew / remark / create ticket** locally, also set `ENABLE_TICKET_RENEWAL=1` (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+8. **Secrets and non-secret config** — See [DEPLOYMENT.md](DEPLOYMENT.md). For local dev, add a **`.dev.vars`** file in `cloudflare/deploy/` (gitignored) with keys like `JWT_SECRET`, `USAN_SERVICE_USERNAME`, `USAN_SERVICE_PASSWORD` (match variable names in `wrangler.toml` and the Worker). Production uses `wrangler secret put …`. To test **renew / remark / create ticket** locally, also set `ENABLE_TICKET_RENEWAL=1` (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 
 9. **Serve the frontend** — From the repo root, `npm run dev:ui` (or `npx --yes serve frontend`), or use Live Server in an editor. Prefer HTTP over `file://` so fetch/CORS behavior matches production. For production asset testing, run `npm run build:ui` from the root (or `npm run build` in `frontend/`), then serve `frontend/dist/`.
 

@@ -7,7 +7,7 @@ Use this when publishing **locus** (or a fork) to a public git host.
 1. **Worker config** — Keep real `cloudflare/deploy/wrangler.toml` **local only** (gitignored). Copy from `wrangler.toml.example` on new machines.
 2. **Rotate live secrets** if they ever appeared in git history: see [SECRET_ROTATION.md](SECRET_ROTATION.md).
 3. **Frontend overrides** — Set `frontend/js/config-override.js` (and staging/core variants) with your API hosts and Mapbox `pk.*` token. For production CSP, set `CSP_DEPLOYMENT_ORIGINS` when running `npm run build` in `frontend/`.
-4. **Branding env** — Set `SUPPORT_EMAIL`, `TRANSACTIONAL_FROM_EMAIL`, `PASSWORD_RESET_ORIGIN`, and `CORS_ORIGINS` in `wrangler.toml` / secrets.
+4. **Branding env** — Set `SUPPORT_EMAIL`, `TRANSACTIONAL_FROM_EMAIL`, and `CORS_ORIGINS` in `wrangler.toml` / secrets.
 5. **Local secrets** — Never commit `.env` or `cloudflare/deploy/.dev.vars`.
 
 ## Automated checks

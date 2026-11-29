@@ -30,9 +30,8 @@ export type WorkflowAckMap = Record<string, WorkflowAckRecord>;
 
 export type WorkflowStatusAudience = 'owner' | 'partner';
 
-/** Per-org workflow options (e.g. RNEW acknowledgement waivers, expiring-soon window). */
+/** Per-org workflow options (expiring-soon window and operator-code lists). */
 export type WorkflowStatusOptions = {
-    renewalAckWaivers?: boolean;
     expiringSoonDays?: number;
     notReadyCodes?: string[] | null;
     actionRequiredCodes?: string[] | null;
@@ -68,14 +67,6 @@ function isTicketCancelled(ticket: Record<string, unknown> | null | undefined): 
 /** USAN renewal notice (RNEW). */
 export function isRenewalEnquiryStatus(ticket: Record<string, unknown> | null | undefined): boolean {
     return getNgenEnquiryStatus(ticket).toUpperCase() === 'RNEW';
-}
-
-/** When org enables renewalAckWaivers, RNEW may skip utility-count and operator-code ack gates. */
-function renewalWaivesResponseCounts(
-    ticket: Record<string, unknown> | null | undefined,
-    options?: WorkflowStatusOptions
-): boolean {
-    return isRenewalEnquiryStatus(ticket) && !!options?.renewalAckWaivers;
 }
 
 function normalizeRevision(value: unknown): string {
@@ -161,7 +152,6 @@ export function ticketAckBlockedByOperatorCodes(
     ticket: Record<string, unknown> | null | undefined,
     options?: WorkflowStatusOptions
 ): boolean {
-    if (renewalWaivesResponseCounts(ticket, options)) return false;
     return ticketHasAckBlockingOperatorCodes(ticket, options);
 }
 
@@ -311,16 +301,14 @@ export function computeWorkflowStatusForTicket(
     const lifecycle = computeLifecycleStatus(ticket, options);
     if (lifecycle) return lifecycle;
 
-    const waiveCounts = renewalWaivesResponseCounts(ticket, options);
-
     if (audience === 'partner') {
-        if (!isPosrTicket(ticket) && isNgenCountsNotReady(ticket) && !waiveCounts) {
+        if (!isPosrTicket(ticket) && isNgenCountsNotReady(ticket)) {
             return 'NOT_READY';
         }
         return 'ACTION_REQUIRED';
     }
 
-    if (!isPosrTicket(ticket) && isNgenCountsNotReady(ticket) && !waiveCounts) {
+    if (!isPosrTicket(ticket) && isNgenCountsNotReady(ticket)) {
         return 'NOT_READY';
     }
 

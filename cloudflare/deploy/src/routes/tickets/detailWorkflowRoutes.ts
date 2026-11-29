@@ -7,7 +7,7 @@ import { runDb, getRow, allRows } from '../../lib/db.cjs';
 import { getMembershipRole, isTechMembership } from '../../lib/orgMembership.cjs';
 import { buildExpressReq, ResShim } from '../../expressCompat.js';
 import { buildTicketResponseForClient, findFullTicketRowForOrg, ticketDataAccessibleToTechUser } from '../ticketRowHelpers.js';
-import { buildWorkflowAckMapFromDbRows, computeWorkflowStatusForTicket, isRenewalEnquiryStatus, ticketAckBlockedByOperatorCodes } from '../computeWorkflowStatus.js';
+import { buildWorkflowAckMapFromDbRows, computeWorkflowStatusForTicket, ticketAckBlockedByOperatorCodes } from '../computeWorkflowStatus.js';
 import { evaluateAckComplianceEvidence, formatAckComplianceError, getWorkflowAckCompliancePolicy, getWorkflowOperatorCodeLists } from '../../lib/workflowAckCompliance.cjs';
 import { workflowStatusOptionsFromContext } from '../ticketRowHelpers.js';
 import { invalidateOrgActiveTicketListCache } from '../../lib/ticketListCache.js';
@@ -66,7 +66,6 @@ export function registerDetailWorkflowRoutes(tickets: TicketsApp) {
           const orgRow = await getRow(db, 'SELECT settings FROM organizations WHERE id = ?', [orgId]);
           const workflowPolicy = getWorkflowAckCompliancePolicy(orgRow);
           const workflowOpts = workflowStatusOptionsFromContext({
-              renewalAckWaivers: workflowPolicy.renewalAckWaivers === true,
               expiringSoonDays: workflowPolicy.expiringSoonDays,
               notReadyCodes: workflowPolicy.notReadyCodes,
               actionRequiredCodes: workflowPolicy.actionRequiredCodes,
@@ -80,8 +79,7 @@ export function registerDetailWorkflowRoutes(tickets: TicketsApp) {
           );
           const ackMap = buildWorkflowAckMapFromDbRows(ackRows);
           const preStatus = computeWorkflowStatusForTicket(ticket, ackMap, 'owner', workflowOpts);
-          const renewalWaivesGates = isRenewalEnquiryStatus(ticket) && workflowOpts.renewalAckWaivers;
-          if (preStatus === 'NOT_READY' && !renewalWaivesGates) {
+          if (preStatus === 'NOT_READY') {
               return res.status(400).json({ error: 'Cannot acknowledge while utilities are still pending (Not Ready)' });
           }
           if (preStatus === 'CANCELLED' || preStatus === 'EXPIRED') {
