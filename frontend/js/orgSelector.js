@@ -33,6 +33,21 @@ async function initOrgSelector() {
     const user = window.authModule.getCurrentUser();
     currentOrgId = user.organizationId;
 
+    if (window.CORE_PRODUCT === true) {
+        const hubId = Number(user.organizationId) || 1;
+        currentOrgId = hubId;
+        userOrgIds = [hubId];
+        organizations = [{ id: hubId, name: 'Ticket Hub', is_member: 1, is_default: 1 }];
+        selector.innerHTML = `<option value="${escapeOrgSelectorHtml(hubId)}" selected>Ticket Hub</option>`;
+        selector.disabled = true;
+        setSessionActiveOrganization(hubId);
+        if (typeof window.updateEditPermissionsVisibility === 'function') {
+            window.updateEditPermissionsVisibility();
+        }
+        applyCurrentOrgTitleBar();
+        return;
+    }
+
     try {
         const userId = user.id;
         

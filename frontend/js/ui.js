@@ -404,6 +404,7 @@ function buildUiPreferencesPayload() {
 }
 
 async function putUserUiPreferencesToServer() {
+    if (window.CORE_PRODUCT === true) return;
     if (!window.authModule || !window.authModule.isAuthenticated()) return;
     const preferences = buildUiPreferencesPayload();
     await window.authModule.apiRequest(`${window.authModule.API_BASE}/users/me/ui-preferences`, {
@@ -427,6 +428,7 @@ function schedulePersistUserUiPreferencesToServer() {
  * Migrates existing local-only data to the DB when the server has no row yet.
  */
 async function syncUserUiPreferencesFromServer() {
+    if (window.CORE_PRODUCT === true) return;
     if (!window.authModule || !window.authModule.isAuthenticated()) return;
     try {
         const res = await window.authModule.apiRequest(`${window.authModule.API_BASE}/users/me/ui-preferences`);

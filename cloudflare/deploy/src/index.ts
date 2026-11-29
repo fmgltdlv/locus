@@ -4,6 +4,7 @@ import { getDatabase, runWithDb } from "./database.js";
 import { runWithWorkerContext } from "./envContext.js";
 import { tickets, runScheduledUsanFullSync } from "./routes/tickets.js";
 import { authRoutes } from "./routes/authRoutes.js";
+import { hubCompatRoutes } from "./routes/hubCompatRoutes.js";
 import { publicRoutes } from "./routes/public.js";
 import { geocoding } from "./routes/geocoding.js";
 import { clientErrors } from "./routes/clientErrors.js";
@@ -123,6 +124,7 @@ app.get("/api/public-config", async (c) => {
 });
 
 app.route("/api/auth", authRoutes);
+app.route("/api", hubCompatRoutes);
 app.route("/api/public", publicRoutes);
 app.route("/api/client-errors", clientErrors);
 app.route("/api/geocoding", geocoding);

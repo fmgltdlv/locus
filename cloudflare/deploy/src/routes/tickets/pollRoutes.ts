@@ -106,7 +106,11 @@ export async function runPacwebPollCore(req, opts) {
     if (credErr) {
         const code = String((credErr as { errorCode?: string; code?: string }).errorCode || (credErr as { code?: string }).code || '');
         // Expected for orgs that have not added a USAN master yet — soft-skip, no incident noise.
-        if (code === 'NGEN_MASTER_ACCOUNT_MISSING' || code === 'NGEN_POLL_CREDENTIALS_MISSING') {
+        if (
+            code === 'NGEN_MASTER_ACCOUNT_MISSING' ||
+            code === 'NGEN_POLL_CREDENTIALS_MISSING' ||
+            code === 'NGEN_SERVICE_ACCOUNT_MISSING'
+        ) {
             return { kind: 'ok', result: emptySkippedPollResult('no_master_account') };
         }
         await logErrorIncident(db, credErr, {

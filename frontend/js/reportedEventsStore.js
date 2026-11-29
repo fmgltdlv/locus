@@ -79,6 +79,12 @@
     }
 
     async function ensureLoaded() {
+        if (window.CORE_PRODUCT === true) {
+            cache = [];
+            cacheOrgId = getOrgId();
+            notifyDraftCountChanged();
+            return [];
+        }
         const orgId = getOrgId();
         if (!orgId || !window.authModule || !window.authModule.isAuthenticated()) {
             cache = [];

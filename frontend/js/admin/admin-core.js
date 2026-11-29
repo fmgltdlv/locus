@@ -112,6 +112,7 @@ function getDefaultAdminTab() {
 
 /** Desktop tab badges + mobile section labels from GET /admin/inbox-counts */
 async function refreshAdminTabBadges() {
+    if (window.CORE_PRODUCT === true) return;
     if (!window.authModule || !window.authModule.isAuthenticated()) return;
     if (!window.authModule.isDev() && !window.authModule.isAdmin()) return;
     try {

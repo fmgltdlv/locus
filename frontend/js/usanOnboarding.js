@@ -94,6 +94,7 @@
   }
 
   async function maybeShowUsanWelcomePopup() {
+    if (global.CORE_PRODUCT === true) return;
     if (sessionDismissed()) return;
     if (!canAdminCurrentOrg()) return;
     const orgId =
